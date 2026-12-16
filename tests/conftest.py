@@ -16,3 +16,8 @@ class GameHarness(App):
             self.result = result
 
         self.push_screen(self.screen_factory(), done)
+
+
+import os
+
+os.environ.setdefault("NOTCRYPTO_SILENT", "1")
