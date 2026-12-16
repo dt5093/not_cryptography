@@ -17,6 +17,7 @@ from notcrypto import games
 from notcrypto.enigma import EnigmaSettings
 from notcrypto.fileformat import CorruptFileError, lock_file, read_annoyed, unlock_file
 from notcrypto.gauntlet import new_gauntlet
+from notcrypto.launcher import request_terminal_size, self_test
 from notcrypto.terms import DISAGREE_PROMPTS, PACK_NAMES, TERMS_TEXT
 
 MIN_W, MIN_H = 100, 45
@@ -450,8 +451,13 @@ class NotCryptoApp(App[None]):
             self.pop_screen()
 
 
-def main(argv: list[str] | None = None) -> None:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Not-Cryptography 101: lock files with misery.")
     parser.add_argument("file", nargs="?", help="an .annoyed file to unlock")
+    parser.add_argument("--self-test", action="store_true", help="check the install and exit")
     args = parser.parse_args(argv)
+    if args.self_test:
+        return self_test()
+    request_terminal_size(MIN_W + 10, MIN_H + 3)
     NotCryptoApp(start_path=clean_path(args.file) if args.file else None).run()
+    return 0

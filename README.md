@@ -50,3 +50,16 @@ Locking never touches your original file, and unlocking never overwrites anythin
 ```bash
 .venv/bin/pytest
 ```
+
+## Sharing with friends
+
+Friends don't need Python. Each build is a single double-clickable app, zipped together with
+`HOW TO OPEN.md` (a copy of [FRIENDS.md](FRIENDS.md)).
+
+- **This computer's OS:** `pip install -r requirements-build.txt`, then `python scripts/build.py`
+  → `dist/NotCryptography-<OS>-<chip>.zip`
+- **Windows, Mac and Linux at once:** push this repo to GitHub and run the
+  "Build friend-ready apps" workflow from the Actions tab (or push a tag like `v1.0` to publish
+  a Release with all three zips attached).
+
+Send your friend the zip for their computer plus the `.annoyed` file.
