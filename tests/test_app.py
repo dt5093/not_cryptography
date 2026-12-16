@@ -1,0 +1,205 @@
+import random
+from pathlib import Path
+
+from textual.screen import ModalScreen
+from textual.widgets import Button, Input, Static
+
+from notcrypto import games
+from notcrypto.app import (
+    DownloadScreen,
+    GauntletScreen,
+    HomeScreen,
+    LockScreen,
+    NotCryptoApp,
+    TermsScreen,
+    TooSmallScreen,
+    UnlockScreen,
+    clean_path,
+)
+from notcrypto.fileformat import lock_file
+from notcrypto.games.base import GameScreen
+from notcrypto.gauntlet import GAME_IDS
+
+SIZE = (100, 45)
+
+
+def make_app(**kw):
+    return NotCryptoApp(rng=random.Random(0), fast=True, **kw)
+
+
+async def wait_for(pilot, cond, timeout=3.0):
+    for _ in range(int(timeout / 0.05)):
+        if cond():
+            return
+        await pilot.pause(0.05)
+    raise AssertionError(f"condition never met; screen is {pilot.app.screen}")
+
+
+async def get_to_home(pilot):
+    app = pilot.app
+    await wait_for(pilot, lambda: isinstance(app.screen, TermsScreen))
+    app.screen.query_one("#terms-scroll").scroll_end(animate=False)
+    await wait_for(pilot, lambda: not app.screen.query_one("#agree").disabled)
+    await pilot.click("#agree")
+    await wait_for(pilot, lambda: any(isinstance(s, HomeScreen) for s in app.screen_stack))
+    await pilot.pause(0.1)
+
+
+async def test_launch_shows_terms_first():
+    app = make_app()
+    async with app.run_test(size=SIZE) as pilot:
+        await pilot.pause()
+        assert isinstance(app.screen, TermsScreen)
+
+
+async def test_agree_disabled_until_scrolled():
+    app = make_app()
+    async with app.run_test(size=SIZE) as pilot:
+        await pilot.pause()
+        agree = app.screen.query_one("#agree", Button)
+        assert agree.disabled
+        app.screen.query_one("#terms-scroll").scroll_end(animate=False)
+        await pilot.pause(0.1)
+        assert not agree.disabled
+
+
+async def test_disagree_three_times_proceeds():
+    app = make_app()
+    async with app.run_test(size=SIZE) as pilot:
+        await pilot.pause()
+        for _ in range(3):
+            assert isinstance(app.screen, TermsScreen)
+            await pilot.click("#disagree")
+            await pilot.pause(0.3)  # Textual buttons ignore presses during their press animation
+        await pilot.click("#disagree")
+        await wait_for(pilot, lambda: isinstance(app.screen, (DownloadScreen, HomeScreen)))
+
+
+async def test_download_then_home():
+    app = make_app()
+    async with app.run_test(size=SIZE) as pilot:
+        await get_to_home(pilot)
+
+
+async def test_lock_flow_writes_annoyed(tmp_path):
+    src = tmp_path / "secret plans.txt"
+    src.write_bytes(b"world domination")
+    app = make_app()
+    async with app.run_test(size=SIZE) as pilot:
+        await get_to_home(pilot)
+        await pilot.click("#lock")
+        await wait_for(pilot, lambda: isinstance(app.screen, LockScreen))
+        app.screen.query_one("#path", Input).value = f"'{src}' "
+        await pilot.click("#do-lock")
+        for _ in range(40):
+            await pilot.pause(0.05)
+            if (tmp_path / "secret plans.txt.annoyed").exists():
+                break
+        await pilot.pause(0.1)
+    assert (tmp_path / "secret plans.txt.annoyed").exists()
+    assert src.read_bytes() == b"world domination"
+
+
+async def test_unlock_bad_file_shows_error(tmp_path):
+    bad = tmp_path / "nope.annoyed"
+    bad.write_bytes(b"lol")
+    app = make_app()
+    async with app.run_test(size=SIZE) as pilot:
+        await get_to_home(pilot)
+        await pilot.click("#unlock")
+        await wait_for(pilot, lambda: isinstance(app.screen, UnlockScreen))
+        app.screen.query_one("#path", Input).value = str(bad)
+        await pilot.click("#do-unlock")
+        msg = app.screen.query_one("#message", Static)
+        await wait_for(pilot, lambda: "isn't an .annoyed" in str(msg.content))
+        assert isinstance(app.screen, UnlockScreen)
+
+
+def stub_games(monkeypatch, script):
+    """Replace every game with a stub that dismisses with the next scripted result."""
+    results = iter(script)
+
+    class Stub(GameScreen):
+        TITLE = "stub"
+
+        def on_mount(self):
+            super().on_mount()
+            result = next(results)
+            if result is not None:
+                self.set_timer(0.01, lambda: self._finish(result))
+
+    for gid in GAME_IDS:
+        monkeypatch.setitem(games.GAME_SCREENS, gid, Stub)
+
+
+async def test_gauntlet_win_all_writes_file(tmp_path, monkeypatch):
+    src = tmp_path / "pic.png"
+    src.write_bytes(bytes(range(256)) * 10)
+    locked, _ = lock_file(src)
+    src.rename(tmp_path / "original.png")
+    stub_games(monkeypatch, [True] * 5)
+    app = make_app(start_path=locked)
+    async with app.run_test(size=SIZE) as pilot:
+        await get_to_home(pilot)
+        await wait_for(pilot, lambda: (tmp_path / "pic.png").exists(), timeout=5)
+        await pilot.pause(0.2)
+        g = next(s for s in app.screen_stack if isinstance(s, GauntletScreen))
+        assert g.gauntlet.done
+    assert (tmp_path / "pic.png").read_bytes() == bytes(range(256)) * 10
+
+
+async def test_gauntlet_fail_goes_back(tmp_path, monkeypatch):
+    src = tmp_path / "a.txt"
+    src.write_bytes(b"a")
+    locked, _ = lock_file(src)
+    stub_games(monkeypatch, [True, True, False] + [None] * 10)
+    app = make_app(start_path=locked)
+    async with app.run_test(size=SIZE) as pilot:
+        await get_to_home(pilot)
+        await wait_for(pilot, lambda: any(
+            isinstance(s, GauntletScreen) and s.failures == 1 for s in app.screen_stack))
+        await wait_for(pilot, lambda: isinstance(app.screen, GameScreen))
+        g = next(s for s in app.screen_stack if isinstance(s, GauntletScreen))
+        assert g.gauntlet.index == 1
+        assert g.failures == 1
+        assert app.screen.progress_label == "Game 2/5"
+
+
+async def test_too_small_screen():
+    app = make_app()
+    async with app.run_test(size=(80, 24)) as pilot:
+        await pilot.pause()
+        assert isinstance(app.screen, TooSmallScreen)
+        await pilot.resize_terminal(*SIZE)
+        await wait_for(pilot, lambda: isinstance(app.screen, TermsScreen))
+
+
+async def test_game_result_waits_while_covered(monkeypatch):
+    """A game finishing under the too-small overlay must not pop the overlay."""
+    from conftest import GameHarness
+
+    class Plain(GameScreen):
+        TITLE = "plain"
+
+    class Cover(ModalScreen):
+        pass
+
+    app = GameHarness(Plain)
+    async with app.run_test(size=SIZE) as pilot:
+        await pilot.pause()
+        game = app.screen
+        app.push_screen(Cover())
+        await pilot.pause()
+        game.win()
+        await pilot.pause()
+        assert isinstance(app.screen, Cover)
+        app.pop_screen()
+        await pilot.pause(0.1)
+    assert app.result is True
+
+
+def test_clean_path():
+    assert clean_path("  '/tmp/a b.txt' ") == Path("/tmp/a b.txt")
+    assert clean_path('"/tmp/x"') == Path("/tmp/x")
+    assert clean_path("/tmp/a\\ b.txt") == Path("/tmp/a b.txt")
+    assert clean_path("~/x") == Path.home() / "x"

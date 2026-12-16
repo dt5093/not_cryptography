@@ -37,6 +37,7 @@ class GameScreen(Screen[bool]):
         self.progress_label = progress_label
         self._finished = False
         self._deadline: float | None = None
+        self._pending_result: bool | None = None
 
     def compose(self) -> ComposeResult:
         yield Static(self._header_text(), id="game-header")
@@ -80,4 +81,14 @@ class GameScreen(Screen[bool]):
         if self._finished:
             return
         self._finished = True
-        self.dismiss(result)
+        if self.app.screen is self:
+            self.dismiss(result)
+        else:
+            # Something (like the too-small overlay) is on top of us. Wait until it's gone,
+            # otherwise dismiss() would pop the wrong screen.
+            self._pending_result = result
+
+    def on_screen_resume(self) -> None:
+        if self._pending_result is not None:
+            result, self._pending_result = self._pending_result, None
+            self.dismiss(result)
