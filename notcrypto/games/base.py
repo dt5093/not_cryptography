@@ -1,0 +1,83 @@
+"""Shared shell for every mini-game: a header, an optional countdown, and win/lose."""
+
+from __future__ import annotations
+
+from time import monotonic
+
+from textual.app import ComposeResult
+from textual.screen import Screen
+from textual.widgets import Static
+
+
+def format_seconds(seconds: float) -> str:
+    seconds = max(0, int(seconds + 0.999))
+    h, rem = divmod(seconds, 3600)
+    m, s = divmod(rem, 60)
+    return f"{h}:{m:02d}:{s:02d}" if h else f"{m:02d}:{s:02d}"
+
+
+class GameScreen(Screen[bool]):
+    """Dismisses with True when the game is won, False when it is lost."""
+
+    TITLE = "A Game"
+    INSTRUCTIONS = ""
+    TIME_LIMIT: float | None = None
+
+    DEFAULT_CSS = """
+    GameScreen { background: #1e1b2e; align: center top; }
+    #game-header {
+        width: 100%; height: 3; content-align: center middle;
+        background: #f6b8d1; color: #2a2238; text-style: bold;
+    }
+    #game-instructions { width: 100%; height: auto; color: #c9b8f0; padding: 0 2; text-align: center; }
+    """
+
+    def __init__(self, progress_label: str = "", **kwargs) -> None:
+        super().__init__(**kwargs)
+        self.progress_label = progress_label
+        self._finished = False
+        self._deadline: float | None = None
+
+    def compose(self) -> ComposeResult:
+        yield Static(self._header_text(), id="game-header")
+        if self.INSTRUCTIONS:
+            yield Static(self.INSTRUCTIONS, id="game-instructions")
+        yield from self.compose_game()
+
+    def compose_game(self) -> ComposeResult:
+        return iter(())
+
+    def on_mount(self) -> None:
+        if self.TIME_LIMIT is not None:
+            self._deadline = monotonic() + self.TIME_LIMIT
+        self.set_interval(0.1, self._tick_clock)
+
+    def time_left(self) -> float | None:
+        return None if self._deadline is None else self._deadline - monotonic()
+
+    def _header_text(self) -> str:
+        parts = [p for p in (self.progress_label, self.TITLE) if p]
+        left = self.time_left()
+        if left is not None:
+            parts.append(f"⏱ {format_seconds(left)}")
+        return "  ·  ".join(parts)
+
+    def _tick_clock(self) -> None:
+        if self._finished:
+            return
+        self.query_one("#game-header", Static).update(self._header_text())
+        left = self.time_left()
+        if left is not None and left <= 0:
+            self.lose()
+
+    def win(self) -> None:
+        self._finish(True)
+
+    def lose(self) -> None:
+        self._finish(False)
+
+    def _finish(self, result: bool) -> None:
+        if self._finished:
+            return
+        self._finished = True
+        self.dismiss(result)
