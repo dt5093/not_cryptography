@@ -1,0 +1,109 @@
+# Not-Cryptography 101: Design
+
+## Intent
+A joke "file encryption" tool. The lock is a gauntlet of five hard, infuriating
+mini-games. You lock a file and send it to a friend. To get it back, they open
+the app in their terminal and suffer.
+
+The scrambling is a real cipher (a byte-level Enigma machine). But the machine
+settings travel inside the file, so the real gate is the games. That isn't
+security, and that's fine.
+
+## Goals
+- A terminal app (Python + Textual) that looks polished and cutesy, with mouse support.
+- Lock any file into a `.annoyed` file, scrambled by an Enigma-style rotor machine.
+- Unlock gives back the original file, **byte for byte identical**.
+- **Always five games, and they're genuinely difficult.** No auto-passing,
+  no difficulty that softens over time, and no guarantee that anyone can beat them.
+
+## Non-goals
+- Real security. The machine settings are stored in the file.
+- Downloading real assets from the internet.
+
+## Anti-goals
+- **Ever corrupting or losing a file through a bug.** Locking never deletes the
+  original. Unlocking never overwrites an existing file. A checksum confirms
+  the round trip. (Losing access because you can't beat the games is the point.)
+
+## Approaches considered
+- **Python + Textual (chosen):** real-app look in the terminal, with mouse
+  support. That support is needed for the runaway button, painting, minesweeper and the needle.
+  Recipients need Python and a `pip install` (textual, numpy, sounddevice).
+- Plain Python/curses: no install, but keyboard only and plainer.
+- Node + Ink: weaker mouse support and needs Node. No advantage here.
+
+## The experience
+Run `python notcrypto.py` (or `python notcrypto.py path/to/file.annoyed`).
+
+1. **Home screen:** ASCII-art banner "Welcome to Not-Cryptography 101!",
+   pastel colors, a little mascot. Buttons: **Lock a file** / **Unlock a file** / **Quit**.
+2. **Terms & Conditions:** shown on every launch. Long and unhinged. The Agree
+   button stays disabled until you scroll to the bottom. "I do not agree" asks
+   "are you sure?" a few times, then counts as agreeing anyway.
+3. **"Downloading game packs…":** a fake, purely cosmetic progress screen with
+   silly pack names that stalls at 99% for a few seconds.
+4. **Lock flow:** pick a file. The machine is set up randomly, the file is run
+   through it, and `<name>.annoyed` is written next to the original, which is
+   left untouched. The screen shows the "daily key sheet" it used, for flavor.
+5. **Unlock flow:** pick a `.annoyed` file. Then you play all five games in random order.
+   Beating the fifth runs the file back through the machine and writes the
+   original. If that name is already taken, it uses `name (unlocked).ext`.
+
+## Games (all five, every time)
+Every game is a real test with no auto-pass and no mercy. **Failing a game
+sends you back one game**, or to the first game's restart if you're on game one.
+
+1. **Runaway Button:** a big "DECRYPT" button in a box. When the mouse gets within
+   a few cells, it teleports to a random spot, at full speed every time. You catch
+   it by cornering it or by being quick. Timer about 30 s, and running out fails.
+
+2. **Color by Number:** a roughly 40×20 grid of numbered cells with a palette of
+   about 10 colors. Pick a color, then click or drag to paint. Several colors are
+   near-identical shades (three pinks, two teals). There's a timer, and you only win
+   if every cell is correct when you press "Done." The finished picture is smug
+   (for example, the mascot being rude).
+
+3. **On-Screen Piano:** an on-screen piano "launches" (with a fake boot-up
+   animation), and computer keys play notes with real sound (A=C, W=C♯, S=D…).
+   You must play a melody in the right order. Melodies are public-domain tunes
+   (Beethoven, folk songs, nursery rhymes), picked at random. The only help
+   is a cryptic, infuriating hint, such as *"What the deaf man wrote for joy, but only the
+   part everyone hums."* A wrong note restarts the melody, and the timer running out fails.
+   Sound comes from tones generated in code (no audio files). If the computer has
+   no audio output, the game still works silently.
+
+4. **Please Wait:** a dial with a needle and "Please wait while we decrypt,"
+   counting down from **1:00:00**. Either wait the full hour, or grab the needle
+   with the mouse and drag it to FINISH. The needle is heavy: it slips back toward
+   the start if you let go or drag too fast.
+
+5. **Minesweeper:** a **31×31 board with 198 mines** (961 cells, 20.60% density,
+   the same as Expert with twice the mines). Left-click reveals, right-click flags.
+   Standard first-click-safe rule. Guessing will sometimes be needed. Hitting a
+   mine fails.
+
+## Scrambler: byte-level Enigma
+A real Enigma design, widened from 26 letters to all 256 byte values:
+- A **plugboard** that swaps pairs of byte values.
+- **Three rotors** picked from a set of eight fixed wirings (permutations of 0–255),
+  each with a ring setting and start position.
+- A **reflector**: a fixed pairing with no byte mapped to itself.
+- **Stepping** like the original, including the double-step quirk.
+
+Just like the real Enigma, running scrambled bytes through a machine with the same settings
+gives back the original, so one function both locks and unlocks. Each file gets
+random settings.
+
+## File format (`.annoyed`)
+A header (`NOTCRYPTO1` magic, the original filename, the machine settings, and the
+original's SHA-256), then the Enigma-scrambled bytes. Unlock checks the
+hash before writing anything.
+
+## Terminal size
+The 31×31 minesweeper board needs about 100×45 characters. If the window is
+smaller, the app asks you to enlarge it (in character, of course).
+
+## Left to the builder
+Exact wording, colors, art, timer lengths, and code layout. Tests cover the Enigma
+round trip and the file format, plus each game's win/lose logic through
+Textual's test pilot.
