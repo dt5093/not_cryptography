@@ -32,7 +32,18 @@ async def wait_for(pilot, cond, timeout=3.0):
         if cond():
             return
         await pilot.pause(0.05)
-    raise AssertionError(f"condition never met; screen is {pilot.app.screen}")
+    screen = pilot.app.screen
+    messages = [str(w.content) for w in screen.query("#message")]
+    raise AssertionError(f"condition never met; screen is {screen}; message: {messages}")
+
+
+async def click_when_ready(pilot, selector):
+    """Click a widget only once it has been laid out (slow CI machines lag behind)."""
+    app = pilot.app
+    await wait_for(pilot, lambda: bool(app.screen.query(selector))
+                   and app.screen.query_one(selector).region.area > 0)
+    await pilot.pause(0.05)
+    await pilot.click(selector)
 
 
 async def get_to_home(pilot):
@@ -40,7 +51,7 @@ async def get_to_home(pilot):
     await wait_for(pilot, lambda: isinstance(app.screen, TermsScreen))
     app.screen.query_one("#terms-scroll").scroll_end(animate=False)
     await wait_for(pilot, lambda: not app.screen.query_one("#agree").disabled)
-    await pilot.click("#agree")
+    await click_when_ready(pilot, "#agree")
     await wait_for(pilot, lambda: any(isinstance(s, HomeScreen) for s in app.screen_stack))
     await pilot.pause(0.1)
 
@@ -69,9 +80,9 @@ async def test_disagree_three_times_proceeds():
         await pilot.pause()
         for _ in range(3):
             assert isinstance(app.screen, TermsScreen)
-            await pilot.click("#disagree")
+            await click_when_ready(pilot, "#disagree")
             await pilot.pause(0.3)  # Textual buttons ignore presses during their press animation
-        await pilot.click("#disagree")
+        await click_when_ready(pilot, "#disagree")
         await wait_for(pilot, lambda: isinstance(app.screen, (DownloadScreen, HomeScreen)))
 
 
@@ -87,15 +98,11 @@ async def test_lock_flow_writes_annoyed(tmp_path):
     app = make_app()
     async with app.run_test(size=SIZE) as pilot:
         await get_to_home(pilot)
-        await pilot.click("#lock")
+        await click_when_ready(pilot, "#lock")
         await wait_for(pilot, lambda: isinstance(app.screen, LockScreen))
         app.screen.query_one("#path", Input).value = f"'{src}' "
-        await pilot.click("#do-lock")
-        for _ in range(40):
-            await pilot.pause(0.05)
-            if (tmp_path / "secret plans.txt.annoyed").exists():
-                break
-        await pilot.pause(0.1)
+        await click_when_ready(pilot, "#do-lock")
+        await wait_for(pilot, lambda: (tmp_path / "secret plans.txt.annoyed").exists(), timeout=8)
     assert (tmp_path / "secret plans.txt.annoyed").exists()
     assert src.read_bytes() == b"world domination"
 
@@ -106,12 +113,12 @@ async def test_unlock_bad_file_shows_error(tmp_path):
     app = make_app()
     async with app.run_test(size=SIZE) as pilot:
         await get_to_home(pilot)
-        await pilot.click("#unlock")
+        await click_when_ready(pilot, "#unlock")
         await wait_for(pilot, lambda: isinstance(app.screen, UnlockScreen))
         app.screen.query_one("#path", Input).value = str(bad)
-        await pilot.click("#do-unlock")
+        await click_when_ready(pilot, "#do-unlock")
         msg = app.screen.query_one("#message", Static)
-        await wait_for(pilot, lambda: "isn't an .annoyed" in str(msg.content))
+        await wait_for(pilot, lambda: "isn't an .annoyed" in str(msg.content), timeout=8)
         assert isinstance(app.screen, UnlockScreen)
 
 
