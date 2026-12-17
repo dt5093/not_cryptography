@@ -104,7 +104,7 @@ class PianoWidget(GameWidget):
     TITLE = "On-Screen Piano"
     INSTRUCTIONS = ("Play the mystery melody: click the keys or type their letters. "
                     "One wrong note and it's from the top.")
-    TIME_LIMIT = 180
+    TIME_LIMIT = None
 
     def __init__(self, progress_label: str = "", melody: Melody | None = None,
                  rng: random.Random | None = None, boot_seconds: float = 2.0,

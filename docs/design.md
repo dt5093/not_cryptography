@@ -58,12 +58,13 @@ Every game is a real test with no auto-pass and no mercy. **Failing a game
 sends you back one game**, or to the first game's restart if you're on game one.
 
 1. **Runaway Button:** a big "DECRYPT" button in a box. When the mouse gets within
-   a few cells, it teleports to a random spot, at full speed every time. You catch
-   it by cornering it or by being quick. Timer about 30 s, and running out fails.
+   a few cells, it teleports to a random spot. After each teleport it's dizzy for
+   0.4 s and can't run, so you catch it by being quick. Timer 30 s, and running out
+   fails. It's the only game with a clock.
 
 2. **Color by Number:** a roughly 40×20 grid of numbered cells with a palette of
    about 10 colors. Pick a color, then click or drag to paint. Several colors are
-   near-identical shades (three pinks, two teals). There's a timer, and you only win
+   near-identical shades (three pinks, two teals). No timer; you only win
    if every cell is correct when you press "Done." The finished picture is smug
    (for example, the mascot being rude).
 
@@ -71,8 +72,8 @@ sends you back one game**, or to the first game's restart if you're on game one.
    animation), and computer keys play notes with real sound (A=C, W=C♯, S=D…).
    You must play a melody in the right order. Melodies are public-domain tunes
    (Beethoven, folk songs, nursery rhymes), picked at random. The only help
-   is a cryptic, infuriating hint, such as *"What the deaf man wrote for joy, but only the
-   part everyone hums."* A wrong note restarts the melody, and the timer running out fails.
+   is a cryptic, infuriating hint (plus a mercy sheet listing every tune's keys), such as *"What the deaf man wrote for joy, but only the
+   part everyone hums."* A wrong note restarts the melody. No timer.
    Sound comes from tones generated in code (no audio files). If the computer has
    no audio output, the game still works silently.
 

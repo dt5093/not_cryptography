@@ -101,7 +101,7 @@ class ColorByNumberWidget(GameWidget):
     TITLE = "Color by Number"
     INSTRUCTIONS = ("Pick a color (click a swatch or press 0-9), then click or drag to paint. "
                     "Press Done when every cell is correct. Every. Cell.")
-    TIME_LIMIT = 240
+    TIME_LIMIT = None
 
     def __init__(self, progress_label: str = "", parent: QWidget | None = None) -> None:
         self.model = ColorByNumberModel(TARGET)
