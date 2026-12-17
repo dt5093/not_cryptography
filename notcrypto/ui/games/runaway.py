@@ -13,7 +13,7 @@ from notcrypto.games.runaway import ARENA_H, ARENA_W, RunawayModel
 from notcrypto.ui.games.base import GameWidget
 from notcrypto.ui.theme import COLORS
 
-HOP_MS = 80
+HOP_MS = 250
 
 
 class RunawayArena(QWidget):

@@ -67,7 +67,7 @@ def test_catch_it_while_dizzy(qtbot):
     t = [50.0]
     w.arena.clock = lambda: t[0]
     hover(w.arena, w.arena.button_rect().center())  # it teleports
-    t[0] += 0.2
+    t[0] += 0.6
     landed = w.arena.button_rect()
     hover(w.arena, landed.center())  # still dizzy: it stays put
     assert w.arena.button_rect() == landed
@@ -81,7 +81,12 @@ def test_runs_again_once_the_dizziness_wears_off(qtbot):
     t = [50.0]
     w.arena.clock = lambda: t[0]
     hover(w.arena, w.arena.button_rect().center())
-    t[0] += 0.45
+    t[0] += 0.85
     landed = w.arena.button_rect()
     hover(w.arena, landed.center())
     assert w.arena.button_rect() != landed
+
+
+def test_glide_is_slow_enough_to_follow():
+    from notcrypto.ui.games.runaway import HOP_MS
+    assert HOP_MS == 250

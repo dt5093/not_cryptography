@@ -18,12 +18,17 @@ ASSETS = ROOT / "assets"
 S = 1024
 
 
-def draw() -> Image.Image:
+def draw(full_bleed: bool = False) -> Image.Image:
+    """full_bleed: night background to every edge, no rim. macOS 26+ cuts its own rounded
+    shape and shows a light plate through any transparent edge, so the Mac icon uses this."""
     img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    # Background tile: night purple rounded square with a lavender rim
-    d.rounded_rectangle((60, 60, S - 60, S - 60), radius=200, fill="#1e1b2e",
-                        outline="#c9b8f0", width=18)
+    if full_bleed:
+        d.rectangle((0, 0, S, S), fill="#1e1b2e")
+    else:
+        # Background tile: night purple rounded square with a lavender rim
+        d.rounded_rectangle((60, 60, S - 60, S - 60), radius=200, fill="#1e1b2e",
+                            outline="#c9b8f0", width=18)
     # Padlock shackle (behind the body)
     d.rounded_rectangle((372, 250, 652, 560), radius=140, outline="#ffd166", width=56)
     # Mascot body: pink blob
@@ -55,12 +60,13 @@ def main() -> int:
     img.save(ASSETS / "icon.ico", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64),
                                          (128, 128), (256, 256)])
     if sys.platform == "darwin" and shutil.which("iconutil"):
+        mac = draw(full_bleed=True)
         with tempfile.TemporaryDirectory() as tmp:
             iconset = Path(tmp) / "icon.iconset"
             iconset.mkdir()
             for size in (16, 32, 128, 256, 512):
-                img.resize((size, size), Image.LANCZOS).save(iconset / f"icon_{size}x{size}.png")
-                img.resize((size * 2, size * 2), Image.LANCZOS).save(
+                mac.resize((size, size), Image.LANCZOS).save(iconset / f"icon_{size}x{size}.png")
+                mac.resize((size * 2, size * 2), Image.LANCZOS).save(
                     iconset / f"icon_{size}x{size}@2x.png")
             subprocess.run(["iconutil", "-c", "icns", str(iconset), "-o",
                             str(ASSETS / "icon.icns")], check=True)

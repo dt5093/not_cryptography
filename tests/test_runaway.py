@@ -45,9 +45,9 @@ def test_near_and_hit():
 
 def test_dizzy_right_after_a_teleport():
     from notcrypto.games.runaway import DIZZY_SECONDS
-    assert DIZZY_SECONDS == 0.4
+    assert DIZZY_SECONDS == 0.8
     m = model(4)
     assert not m.dizzy(100.0)
     m.flee(m.x, m.y, now=100.0)
-    assert m.dizzy(100.0) and m.dizzy(100.39)
-    assert not m.dizzy(100.4)
+    assert m.dizzy(100.0) and m.dizzy(100.79)
+    assert not m.dizzy(100.81)

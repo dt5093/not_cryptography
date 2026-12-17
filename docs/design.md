@@ -59,7 +59,7 @@ sends you back one game**, or to the first game's restart if you're on game one.
 
 1. **Runaway Button:** a big "DECRYPT" button in a box. When the mouse gets within
    a few cells, it teleports to a random spot. After each teleport it's dizzy for
-   0.4 s and can't run, so you catch it by being quick. Timer 30 s, and running out
+   0.8 s and can't run (and it glides there in 0.25 s), so you catch it by being quick. Timer 30 s, and running out
    fails. It's the only game with a clock.
 
 2. **Color by Number:** a roughly 40×20 grid of numbered cells with a palette of

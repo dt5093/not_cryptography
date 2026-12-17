@@ -9,7 +9,7 @@ import random
 
 
 FLEE_RADIUS = 3
-DIZZY_SECONDS = 0.4
+DIZZY_SECONDS = 0.8
 ARENA_W, ARENA_H = 80, 24
 
 
