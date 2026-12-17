@@ -155,9 +155,9 @@ def load_track(name: str) -> np.ndarray:
 
 # What the rest of the app calls -------------------------------------------------
 
-def play_tone(freq: float, duration: float = 0.3) -> None:
+def play_tone(freq: float, duration: float = 0.3, volume: float = 1.0) -> None:
     t = np.arange(int(SAMPLE_RATE * duration)) / SAMPLE_RATE
-    wave_ = (EFFECT_GAIN * np.sin(2 * np.pi * freq * t)).astype(np.float32)
+    wave_ = (EFFECT_GAIN * volume * np.sin(2 * np.pi * freq * t)).astype(np.float32)
     fade = min(len(wave_) // 4, int(SAMPLE_RATE * 0.02))
     if fade:
         ramp = np.linspace(0.0, 1.0, fade, dtype=np.float32)

@@ -32,6 +32,12 @@ class SafeModel:
     def direction(self) -> int:
         return DIRECTIONS[min(self.step, len(DIRECTIONS) - 1)]
 
+    def notches_to_go(self) -> int:
+        """How many notches, turning the right way, until the number you're after."""
+        if self.opened:
+            return 0
+        return ((self.combo[self.step] - self.position) * self.direction) % DIAL
+
     def _slip(self) -> str:
         self.position, self.step = 0, 0
         return "slip"

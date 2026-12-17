@@ -82,3 +82,14 @@ def test_random_combos_never_start_on_zero_and_differ():
     combos = {SafeModel(rng=random.Random(s)).combo for s in range(50)}
     assert len(combos) > 40
     assert all(c[0] != 0 and all(0 <= n < 100 for n in c) for c in combos)
+
+
+def test_notches_to_go_counts_in_the_turning_direction():
+    m = SafeModel(combo=(5, 90, 10))
+    assert m.notches_to_go() == 5            # 0 → 5 turning right
+    spin(m, R, 5)
+    assert m.notches_to_go() == 0
+    m.turn(L)                                # lock 5, now at 4 turning left toward 90
+    assert m.notches_to_go() == 14           # 4, 3, … 0, 99, … 90
+    spin(m, L, 13)
+    assert m.notches_to_go() == 1

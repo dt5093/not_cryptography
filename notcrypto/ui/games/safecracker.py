@@ -19,6 +19,9 @@ NOTCH_DEGREES = 360 / DIAL
 WOBBLE_MS = 180
 WOBBLE_DEGREES = 4.0
 CLICK_HZ = 1800
+APPROACH_HZ = 1100      # a softer, lower tick in the last few notches before the number
+APPROACH_NOTCHES = 5
+APPROACH_VOLUME = (0.08, 0.3)  # farthest → nearest; the click itself is 1.0
 SLIP_TEXT = "Slipped past it. Back to the first number, same combination."
 
 
@@ -123,7 +126,7 @@ class SafeDial(QWidget):
 class SafeCrackerWidget(GameWidget):
     TITLE = "Safe Cracker"
     INSTRUCTIONS = ("Find three numbers: RIGHT, LEFT, RIGHT. Drag the dial, or use ← → for one "
-                    "notch. A click and a wobble mean you're on it: reverse to lock it in. "
+                    "notch. Soft beeps mean you're close; a click and a wobble mean you're on it: reverse to lock it in. "
                     "Go one past and you start over. 90 seconds.")
     TIME_LIMIT = 90
     MUSIC_LEVEL = 0.15  # quiet, so you can hear the click
@@ -164,6 +167,10 @@ class SafeCrackerWidget(GameWidget):
         if result in ("click", "locked", "open"):
             audio.play_tone(CLICK_HZ, 0.03)
             self.dial.wobble()
+        elif result == "move" and 0 < (to_go := self.model.notches_to_go()) <= APPROACH_NOTCHES:
+            quiet, loud = APPROACH_VOLUME
+            closeness = (APPROACH_NOTCHES - to_go) / (APPROACH_NOTCHES - 1)
+            audio.play_tone(APPROACH_HZ, 0.02, volume=quiet + (loud - quiet) * closeness)
         if result == "slip":
             self.message.setText(SLIP_TEXT)
         elif result == "locked":

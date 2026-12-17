@@ -158,3 +158,13 @@ def test_no_sound_device_means_quiet_not_crashes(monkeypatch, error):
     audio.play_tone(440)
     audio.play_music("lobby")
     assert audio._disabled
+
+
+def test_quieter_tones_really_are_quieter(monkeypatch):
+    m = Mixer()
+    monkeypatch.setattr(audio, "_mixer", m)
+    monkeypatch.setattr(audio, "_ensure_stream", lambda: True)
+    audio.play_tone(1100, 0.02, volume=0.25)
+    audio.play_tone(1100, 0.02)
+    quiet, loud = (np.abs(e[0]).max() for e in m._effects)
+    assert np.isclose(quiet, loud * 0.25, rtol=0.01)

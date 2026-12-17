@@ -152,3 +152,28 @@ def test_fits_the_smallest_window(qtbot):
         lab = w.findChild(QLabel, name)
         assert lab.isVisible() or name == "safe-message"
         assert w.rect().contains(lab.geometry())
+
+
+def record_sounds(monkeypatch):
+    from notcrypto import audio
+    played = []
+    monkeypatch.setattr(audio, "play_tone",
+                        lambda hz, dur=0.3, volume=1.0: played.append((hz, volume)))
+    return played
+
+
+def test_a_quiet_beep_gets_louder_as_you_approach(qtbot, monkeypatch):
+    from notcrypto.ui.games.safecracker import APPROACH_HZ, APPROACH_NOTCHES, CLICK_HZ
+    played = record_sounds(monkeypatch)
+    w = make(qtbot, combo=(20, 90, 10))
+    for _ in range(20 - APPROACH_NOTCHES - 1):
+        w.turn(+1)
+    assert played == []                                  # far away: silence
+    for _ in range(APPROACH_NOTCHES):
+        w.turn(+1)
+    beeps = [v for hz, v in played if hz == APPROACH_HZ]
+    assert len(beeps) == APPROACH_NOTCHES
+    assert beeps == sorted(beeps) and beeps[0] < beeps[-1]   # louder as it gets closer
+    w.turn(+1)                                           # on the number
+    assert played[-1] == (CLICK_HZ, 1.0)
+    assert max(beeps) < 0.5                              # the beep stays quieter than the click
