@@ -33,7 +33,7 @@ async def wait_for(pilot, cond, timeout=3.0):
             return
         await pilot.pause(0.05)
     screen = pilot.app.screen
-    messages = [str(w.content) for w in screen.query("#message")]
+    messages = [str(w.content) for w in screen.query("#message, #mk-message")]
     raise AssertionError(f"condition never met; screen is {screen}; message: {messages}")
 
 
@@ -243,8 +243,9 @@ async def test_ctrl_d_sets_then_uses_master_key(tmp_path):
         await wait_for(pilot, lambda: "Wrong master key" in str(msg.content))
         assert locked.exists()
         app.screen.query_one("#mk-key", Input).value = "swordfish"
+        await pilot.pause(0.5)  # Textual ignores a second press during the button's press animation
         await click_when_ready(pilot, "#mk-unlock")
-        await wait_for(pilot, lambda: src.exists(), timeout=5)
+        await wait_for(pilot, lambda: src.exists(), timeout=10)
     assert src.read_bytes() == b"dear diary" and not locked.exists()
 
 
