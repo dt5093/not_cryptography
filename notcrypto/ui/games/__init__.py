@@ -17,3 +17,7 @@ GAME_WIDGETS["piano"] = PianoWidget
 from notcrypto.ui.games.pleasewait import PleaseWaitWidget  # noqa: E402
 
 GAME_WIDGETS["pleasewait"] = PleaseWaitWidget
+
+from notcrypto.ui.games.runaway import RunawayWidget  # noqa: E402
+
+GAME_WIDGETS["runaway"] = RunawayWidget
