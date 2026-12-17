@@ -25,3 +25,7 @@ GAME_WIDGETS["runaway"] = RunawayWidget
 from notcrypto.ui.games.colorbynumber import ColorByNumberWidget  # noqa: E402
 
 GAME_WIDGETS["colorbynumber"] = ColorByNumberWidget
+
+from notcrypto.ui.games.safecracker import SafeCrackerWidget  # noqa: E402
+
+GAME_WIDGETS["safecracker"] = SafeCrackerWidget
