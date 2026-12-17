@@ -13,3 +13,7 @@ GAME_WIDGETS["minesweeper"] = MinesweeperWidget
 from notcrypto.ui.games.piano import PianoWidget  # noqa: E402
 
 GAME_WIDGETS["piano"] = PianoWidget
+
+from notcrypto.ui.games.pleasewait import PleaseWaitWidget  # noqa: E402
+
+GAME_WIDGETS["pleasewait"] = PleaseWaitWidget
