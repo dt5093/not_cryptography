@@ -43,7 +43,18 @@ reflector, double-stepping), but the machine settings are stored inside the `.an
 The games are the only thing standing between your friend and the file. Anyone who reads
 this code can skip them.
 
-Locking never touches your original file, and unlocking never overwrites anything.
+Locking replaces the original with its `.annoyed` version, but only after checking that the
+locked copy unscrambles back to exactly the same bytes. Unlocking never overwrites an existing
+file; if the name is taken you get `name (unlocked).ext`.
+
+## Desktop extras
+
+The packaged app (`NC101.app` on Mac, the `.exe` on Windows) sets these up the first time it opens:
+
+- Right-click any file → **Encrypt with NC101** (Mac: under **Quick Actions**) locks it instantly.
+- Double-clicking an `.annoyed` file asks whether to de-encrypt it now, then opens the games.
+
+To regenerate the icon: `pip install pillow && python scripts/make_icon.py`.
 
 ## Tests
 
@@ -57,7 +68,7 @@ Friends don't need Python. Each build is a single double-clickable app, zipped t
 `HOW TO OPEN.md` (a copy of [FRIENDS.md](FRIENDS.md)).
 
 - **This computer's OS:** `pip install -r requirements-build.txt`, then `python scripts/build.py`
-  → `dist/NotCryptography-<OS>-<chip>.zip`
+  → `dist/NotCryptography-<OS>-<chip>.zip` (on Mac it contains `NC101.app`)
 - **Windows, Mac and Linux at once:** push this repo to GitHub and run the
   "Build friend-ready apps" workflow from the Actions tab (or push a tag like `v1.0` to publish
   a Release with all three zips attached).

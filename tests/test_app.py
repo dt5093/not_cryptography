@@ -104,7 +104,7 @@ async def test_lock_flow_writes_annoyed(tmp_path):
         await click_when_ready(pilot, "#do-lock")
         await wait_for(pilot, lambda: (tmp_path / "secret plans.txt.annoyed").exists(), timeout=8)
     assert (tmp_path / "secret plans.txt.annoyed").exists()
-    assert src.read_bytes() == b"world domination"
+    assert not src.exists()  # locking replaces the original
 
 
 async def test_unlock_bad_file_shows_error(tmp_path):
@@ -149,6 +149,7 @@ async def test_gauntlet_win_all_writes_file(tmp_path, monkeypatch):
     async with app.run_test(size=SIZE) as pilot:
         await get_to_home(pilot)
         await wait_for(pilot, lambda: (tmp_path / "pic.png").exists(), timeout=5)
+        await wait_for(pilot, lambda: not locked.exists())  # the .annoyed is consumed
         await pilot.pause(0.2)
         g = next(s for s in app.screen_stack if isinstance(s, GauntletScreen))
         assert g.gauntlet.done
@@ -210,3 +211,63 @@ def test_clean_path():
     assert clean_path('"/tmp/x"') == Path("/tmp/x")
     assert clean_path("/tmp/a\\ b.txt") == Path("/tmp/a b.txt")
     assert clean_path("~/x") == Path.home() / "x"
+
+
+async def test_ctrl_d_sets_then_uses_master_key(tmp_path):
+    from notcrypto import masterkey
+    from notcrypto.app import MasterKeyScreen
+    from notcrypto.fileformat import lock_in_place
+
+    app = make_app()
+    async with app.run_test(size=SIZE) as pilot:
+        await get_to_home(pilot)
+        await pilot.press("ctrl+d")
+        await wait_for(pilot, lambda: isinstance(app.screen, MasterKeyScreen))
+        app.screen.query_one("#new-key", Input).value = "swordfish"
+        app.screen.query_one("#confirm-key", Input).value = "swordfish"
+        await click_when_ready(pilot, "#mk-save")
+        await wait_for(pilot, lambda: masterkey.load_fingerprint() is not None)
+        await pilot.press("escape")
+        await wait_for(pilot, lambda: isinstance(app.screen, HomeScreen))
+
+        src = tmp_path / "diary.txt"
+        src.write_bytes(b"dear diary")
+        locked = lock_in_place(src, master=masterkey.load_fingerprint())
+
+        await pilot.press("ctrl+d")
+        await wait_for(pilot, lambda: isinstance(app.screen, MasterKeyScreen))
+        app.screen.query_one("#mk-path", Input).value = str(locked)
+        app.screen.query_one("#mk-key", Input).value = "wrong key"
+        await click_when_ready(pilot, "#mk-unlock")
+        msg = app.screen.query_one("#mk-message", Static)
+        await wait_for(pilot, lambda: "Wrong master key" in str(msg.content))
+        assert locked.exists()
+        app.screen.query_one("#mk-key", Input).value = "swordfish"
+        await click_when_ready(pilot, "#mk-unlock")
+        await wait_for(pilot, lambda: src.exists(), timeout=5)
+    assert src.read_bytes() == b"dear diary" and not locked.exists()
+
+
+async def test_master_key_screen_not_visible_on_home():
+    app = make_app()
+    async with app.run_test(size=SIZE) as pilot:
+        await get_to_home(pilot)
+        labels = " ".join(str(b.label) for b in app.screen.query(Button))
+        assert "master" not in labels.lower()
+
+
+async def test_mismatched_new_keys_rejected():
+    from notcrypto import masterkey
+    from notcrypto.app import MasterKeyScreen
+
+    app = make_app()
+    async with app.run_test(size=SIZE) as pilot:
+        await get_to_home(pilot)
+        await pilot.press("ctrl+d")
+        await wait_for(pilot, lambda: isinstance(app.screen, MasterKeyScreen))
+        app.screen.query_one("#new-key", Input).value = "abcdef"
+        app.screen.query_one("#confirm-key", Input).value = "abcdeg"
+        await click_when_ready(pilot, "#mk-save")
+        msg = app.screen.query_one("#mk-message", Static)
+        await wait_for(pilot, lambda: "don't match" in str(msg.content))
+    assert masterkey.load_fingerprint() is None

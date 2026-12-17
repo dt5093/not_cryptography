@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import random
+import sys
 from pathlib import Path
 from time import monotonic
 
@@ -13,11 +14,18 @@ from textual.containers import Center, Horizontal, VerticalScroll
 from textual.screen import ModalScreen, Screen
 from textual.widgets import Button, Input, ProgressBar, Static
 
-from notcrypto import games
+from notcrypto import desktop, games
 from notcrypto.enigma import EnigmaSettings
-from notcrypto.fileformat import CorruptFileError, lock_file, read_annoyed, unlock_file
+from notcrypto.fileformat import (
+    CorruptFileError,
+    lock_in_place,
+    read_annoyed,
+    unlock_file,
+    unlock_with_master,
+)
 from notcrypto.gauntlet import new_gauntlet
-from notcrypto.launcher import request_terminal_size, self_test
+from notcrypto.launcher import self_test
+from notcrypto.masterkey import WrongMasterKey, load_fingerprint, set_master_key
 from notcrypto.terms import DISAGREE_PROMPTS, PACK_NAMES, TERMS_TEXT
 
 MIN_W, MIN_H = 100, 45
@@ -179,6 +187,11 @@ class DownloadScreen(Screen[None]):
 
 
 class HomeScreen(Screen[None]):
+    BINDINGS = [("ctrl+d", "master_key", "")]  # deliberately undocumented and not shown
+
+    def action_master_key(self) -> None:
+        self.app.push_screen(MasterKeyScreen())
+
     DEFAULT_CSS = """
     HomeScreen { align: center middle; }
     #banner { width: auto; color: #f6b8d1; text-style: bold; }
@@ -267,15 +280,16 @@ class LockScreen(_PathScreen):
     @work(thread=True, exclusive=True)
     def _lock(self, path: Path) -> None:
         try:
-            dest, settings = lock_file(path)
-        except OSError as e:
-            self.app.call_from_thread(self.show, f"Couldn't lock it: {e.strerror or e}")
+            dest = lock_in_place(path, master=load_fingerprint())
+            settings = read_annoyed(dest).settings
+        except (OSError, ValueError, CorruptFileError) as e:
+            self.app.call_from_thread(self.show, f"Couldn't lock it: {getattr(e, 'strerror', None) or e}")
             return
         self.app.call_from_thread(self._done, dest, settings)
 
     def _done(self, dest: Path, settings: EnigmaSettings) -> None:
-        self.show(f"Locked! 🎉  Send your friend:\n{dest}\n\n"
-                  "(Your original file is untouched.)")
+        self.show(f"Locked! 🎉  Your file is now:\n{dest}\n\n"
+                  "(The original was replaced. Hope you meant that.)")
         self.query_one("#keysheet", Static).update(key_sheet(settings))
 
 
@@ -332,6 +346,69 @@ class UnlockScreen(_PathScreen):
         fast = app.fast if isinstance(app, NotCryptoApp) else False
         self.show("Five games. Random order. Lose one and you go back one.")
         app.push_screen(GauntletScreen(path, rng=rng, fast=fast))
+
+
+class MasterKeyScreen(ModalScreen[None]):
+    """The secret door. Set your master key once; after that it opens any file you locked."""
+
+    BINDINGS = [("escape", "close", "")]
+    DEFAULT_CSS = """
+    MasterKeyScreen { align: center middle; background: #1e1b2e 90%; }
+    #mk-box { width: 70; height: auto; border: heavy #ffd166; padding: 1 2; background: #2a2440; }
+    #mk-box Input { margin: 0 0 1 0; }
+    #mk-title { text-style: bold; color: #ffd166; margin: 0 0 1 0; }
+    #mk-message { color: #f6b8d1; height: auto; margin: 1 0 0 0; }
+    """
+
+    def compose(self) -> ComposeResult:
+        has_key = load_fingerprint() is not None
+        with VerticalScroll(id="mk-box"):
+            if has_key:
+                yield Static("🗝  Master key", id="mk-title")
+                yield Input(placeholder="/path/to/file.annoyed", id="mk-path")
+                yield Input(placeholder="master key", password=True, id="mk-key")
+                yield Button("Unlock", id="mk-unlock", variant="warning")
+            else:
+                yield Static("🗝  Set your master key (it will open every file you lock from now on)",
+                             id="mk-title")
+                yield Input(placeholder="new master key", password=True, id="new-key")
+                yield Input(placeholder="type it again", password=True, id="confirm-key")
+                yield Button("Save", id="mk-save", variant="warning")
+            yield Static("Esc to close.", id="mk-message")
+
+    def show(self, message: str) -> None:
+        self.query_one("#mk-message", Static).update(message)
+
+    def action_close(self) -> None:
+        self.dismiss(None)
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "mk-save":
+            new = self.query_one("#new-key", Input).value
+            if new != self.query_one("#confirm-key", Input).value:
+                self.show("Those don't match. Try again.")
+                return
+            try:
+                set_master_key(new)
+            except ValueError as e:
+                self.show(str(e))
+                return
+            self.show("Saved. Files you lock from now on will open with this key. Esc to close.")
+        elif event.button.id == "mk-unlock":
+            path = clean_path(self.query_one("#mk-path", Input).value)
+            self.show("Checking…")
+            self._unlock(path, self.query_one("#mk-key", Input).value)
+
+    @work(thread=True, exclusive=True)
+    def _unlock(self, path: Path, key: str) -> None:
+        try:
+            out = unlock_with_master(path, key)
+            message = f"Unlocked, no games needed. 😎\n{out}"
+        except (WrongMasterKey, CorruptFileError) as e:
+            message = str(e)
+        except OSError as e:
+            message = f"Couldn't unlock it: {e.strerror or e}"
+        self.app.call_from_thread(self.show, message)
 
 
 class GauntletScreen(Screen[None]):
@@ -401,7 +478,7 @@ class GauntletScreen(Screen[None]):
     @work(thread=True, exclusive=True)
     def _unlock(self) -> None:
         try:
-            out = unlock_file(self.path)
+            out = unlock_file(self.path, remove_locked=True)
             message = f"🎉 UNLOCKED 🎉\n\nYour file is at:\n{out}"
         except (CorruptFileError, OSError) as e:
             message = f"After all that, the file is broken: {e}"
@@ -420,6 +497,7 @@ class GauntletScreen(Screen[None]):
 
 class NotCryptoApp(App[None]):
     TITLE = "Not-Cryptography 101"
+    ENABLE_COMMAND_PALETTE = False
     CSS = """
     Screen { background: #1e1b2e; }
     Button { border: none; }
@@ -455,9 +533,50 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Not-Cryptography 101: lock files with misery.")
     parser.add_argument("file", nargs="?", help="an .annoyed file to unlock")
     parser.add_argument("--self-test", action="store_true", help="check the install and exit")
+    parser.add_argument("--lock-in-place", nargs="+", metavar="FILE",
+                        help="instantly replace files with locked .annoyed versions")
+    parser.add_argument("--open", metavar="FILE",
+                        help="ask whether to de-encrypt an .annoyed file (double-click handler)")
+    parser.add_argument("--terminal", action="store_true",
+                        help="open the game in a new Terminal window if not already in one")
+    parser.add_argument("--install-integration", action="store_true",
+                        help="add the right-click menu and .annoyed file association")
     args = parser.parse_args(argv)
+
     if args.self_test:
         return self_test()
-    request_terminal_size(MIN_W + 10, MIN_H + 3)
-    NotCryptoApp(start_path=clean_path(args.file) if args.file else None).run()
+    from notcrypto import integration
+
+    if args.install_integration:
+        print(integration.install())
+        return 0
+    integration.ensure_installed()  # first run from a new location: add right-click + double-click
+    if args.lock_in_place:
+        return _lock_in_place_cli([clean_path(f) for f in args.lock_in_place])
+    if args.open:
+        path = clean_path(args.open)
+        if desktop.ask_decrypt(path.name):
+            desktop.start_unlock(path)
+        return 0
+    if args.terminal and not sys.stdin.isatty():  # launched from NC101.app: get a window
+        desktop.open_in_terminal([str(clean_path(args.file))] if args.file else [])
+        return 0
+
+    desktop.run_here(clean_path(args.file) if args.file else None)
+    return 0
+
+
+def _lock_in_place_cli(paths: list[Path]) -> int:
+    master = load_fingerprint()
+    locked, failed = [], []
+    for p in paths:
+        try:
+            locked.append(lock_in_place(p, master=master))
+        except Exception as e:  # report every file, keep going
+            failed.append(f"{p.name}: {e}")
+    if failed:
+        desktop.notify("NC101 couldn't lock everything", "\n".join(failed), error=True)
+        return 1
+    what = locked[0].name if len(locked) == 1 else f"{len(locked)} files"
+    desktop.notify("Locked with NC101 🔒", f"Encrypted {what}. Good luck to whoever opens it.")
     return 0
