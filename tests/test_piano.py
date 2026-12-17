@@ -64,3 +64,10 @@ def test_play_tone_never_raises_on_device_error(monkeypatch):
     assert audio._disabled
 
 
+
+
+def test_key_letters_spell_each_melody():
+    from notcrypto.games.piano import MELODIES, key_letters
+    assert key_letters(["C4", "C4", "G4", "G4", "A4", "A4", "G4"]) == "A A G G H H G"
+    for m in MELODIES:
+        assert len(key_letters(m.notes).split()) == len(m.notes)

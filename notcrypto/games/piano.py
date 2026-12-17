@@ -21,6 +21,14 @@ def note_freq(note: str) -> float:
     return 440.0 * 2 ** ((midi - 69) / 12)
 
 
+_LETTER_FOR = {note: letter for letter, note in KEYMAP.items()}
+
+
+def key_letters(notes: list[str]) -> str:
+    """The keyboard letters that play these notes, e.g. "A A G G"."""
+    return " ".join(_LETTER_FOR[n].upper() for n in notes)
+
+
 @dataclass
 class Melody:
     name: str

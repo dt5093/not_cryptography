@@ -63,3 +63,37 @@ def test_all_keys_visible_at_minimum_size(qtbot):
     w = make(qtbot, size=(900, 680))
     for letter in KEYMAP:
         assert w.keys.rect().contains(w.keys.key_rect(letter)), letter
+
+
+def _mercy(w):
+    from PySide6.QtWidgets import QPushButton
+    return w.findChild(QPushButton, "piano-mercy")
+
+
+def _sheet(w):
+    from PySide6.QtWidgets import QLabel
+    return w.findChild(QLabel, "piano-sheet")
+
+
+def test_mercy_sheet_lists_every_melody(qtbot):
+    from notcrypto.games.piano import MELODIES, key_letters
+    w = make(qtbot)
+    assert not _sheet(w).isVisible()
+    qtbot.mouseClick(_mercy(w), Qt.LeftButton)
+    assert _sheet(w).isVisible() and not w.boot.isVisible()
+    text = _sheet(w).text()
+    for m in MELODIES:
+        assert m.name in text and key_letters(m.notes) in text
+    qtbot.mouseClick(_mercy(w), Qt.LeftButton)
+    assert not _sheet(w).isVisible() and w.boot.isVisible()
+
+
+def test_typing_still_plays_after_opening_the_sheet(qtbot):
+    from notcrypto.games.piano import MELODIES, key_letters
+    melody = MELODIES[1]
+    w = make(qtbot, melody=melody)
+    assert _mercy(w).focusPolicy() == Qt.NoFocus
+    qtbot.mouseClick(_mercy(w), Qt.LeftButton)
+    with qtbot.waitSignal(w.finished, timeout=1000) as sig:
+        qtbot.keyClicks(w, key_letters(melody.notes).replace(" ", "").lower())
+    assert sig.args == [True]

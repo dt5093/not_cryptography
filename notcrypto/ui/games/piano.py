@@ -6,10 +6,11 @@ import random
 
 from PySide6.QtCore import QPoint, QRect, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QKeyEvent, QMouseEvent, QPainter, QPaintEvent
-from PySide6.QtWidgets import QLabel, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from notcrypto import audio
-from notcrypto.games.piano import KEYMAP, MELODIES, Melody, PianoModel, note_freq
+from notcrypto.games.piano import (KEYMAP, MELODIES, Melody, PianoModel, key_letters,
+                                   note_freq)
 from notcrypto.ui.games.base import GameWidget
 from notcrypto.ui.theme import COLORS
 
@@ -23,6 +24,13 @@ BOOT_LINES = [
     "Keyboard ready. Good luck. You'll need it.",
 ]
 LIGHT_MS = 200
+MERCY_TITLE = "Mercy sheet: solve the riddle, find its tune below, type the letters."
+
+
+def mercy_text() -> str:
+    width = max(len(m.name) for m in MELODIES) + 3
+    rows = [f"{(m.name + ' ').ljust(width, '.')} {key_letters(m.notes)}" for m in MELODIES]
+    return MERCY_TITLE + "\n\n" + "\n".join(rows)
 
 
 class PianoKeys(QWidget):
@@ -117,9 +125,20 @@ class PianoWidget(GameWidget):
         self.boot = QLabel(objectName="piano-boot")
         self.boot.setStyleSheet(f"color: {COLORS['mint']}; font-family: Menlo, Consolas, monospace;")
         body.addWidget(self.boot, 0, Qt.AlignHCenter)
+        self.sheet = QLabel(mercy_text(), objectName="piano-sheet")
+        self.sheet.setStyleSheet(f"color: {COLORS['lavender']}; font-family: Menlo, Consolas, "
+                                 "monospace; font-size: 14px; padding-bottom: 10px;")
+        self.sheet.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.sheet.hide()
+        body.addWidget(self.sheet, 0, Qt.AlignHCenter)
         self.hint = QLabel(objectName="piano-hint", alignment=Qt.AlignCenter, wordWrap=True)
         self.hint.setStyleSheet(f"color: {COLORS['butter']}; font-size: 17px; font-weight: 700;")
         body.addWidget(self.hint)
+        self.mercy = QPushButton("📜 Mercy sheet", objectName="piano-mercy")
+        self.mercy.setProperty("kind", "ghost")
+        self.mercy.setFocusPolicy(Qt.NoFocus)
+        self.mercy.clicked.connect(self.toggle_mercy)
+        body.addWidget(self.mercy, 0, Qt.AlignHCenter)
         self.keys = PianoKeys(self)
         body.addWidget(self.keys, 1)
         self.progress = QLabel(objectName="piano-progress", alignment=Qt.AlignCenter)
@@ -128,6 +147,13 @@ class PianoWidget(GameWidget):
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
+        self.setFocus()
+
+    def toggle_mercy(self) -> None:
+        showing = not self.sheet.isVisible()
+        self.sheet.setVisible(showing)
+        self.boot.setVisible(not showing)
+        self.mercy.setText("Hide mercy sheet" if showing else "📜 Mercy sheet")
         self.setFocus()
 
     def _boot_tick(self) -> None:
