@@ -1,4 +1,4 @@
-"""Minesweeper, Google rules: 18x14 (Google's Medium board) with 50 mines (~20%, Hard density)."""
+"""Minesweeper, Google rules: 24x20 (Google's Hard board) with 99 mines."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ NUMBER_COLORS = {1: "#6fa8ff", 2: "#7ee0c3", 3: "#ff6b6b", 4: "#b48cff",
 
 
 class MinesweeperModel:
-    def __init__(self, w: int = 18, h: int = 14, mines: int = 50,
+    def __init__(self, w: int = 24, h: int = 20, mines: int = 99,
                  rng: random.Random | None = None) -> None:
         self.w, self.h, self.mine_count = w, h, mines
         self.rng = rng or random.Random()

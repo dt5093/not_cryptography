@@ -23,7 +23,7 @@ class MineBoard(QWidget):
         super().__init__()
         self.game = game
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        self.setMinimumSize(18 * 20, 14 * 20)
+        self.setMinimumSize(24 * 20, 20 * 20)
 
     # Geometry ---------------------------------------------------------------
     def tile_px(self) -> int:
@@ -101,7 +101,7 @@ class MineBoard(QWidget):
 class MinesweeperWidget(GameWidget):
     TITLE = "Minesweeper"
     INSTRUCTIONS = ("Left-click to dig, right-click (or Control-click) to flag. Click a number "
-                    "that has enough flags around it to dig the rest. 50 mines. "
+                    "that has enough flags around it to dig the rest. 99 mines. "
                     "One wrong move and you're out.")
 
     def __init__(self, progress_label: str = "", rng: random.Random | None = None,

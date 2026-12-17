@@ -57,9 +57,9 @@ def test_control_click_flags(qtbot):
 def test_counter_shows_mines_left(qtbot):
     w = make(qtbot)
     counter = w.findChild(QLabel, "mine-counter")
-    assert "50 left" in counter.text()
+    assert "99 left" in counter.text()
     click(qtbot, w, 3, 2, Qt.RightButton)
-    assert "49 left" in counter.text()
+    assert "98 left" in counter.text()
 
 
 def test_tiles_are_square_and_grow(qtbot):
@@ -84,3 +84,10 @@ def test_clicks_hit_the_right_square_at_two_sizes(qtbot):
         qtbot.wait(50)
         assert w.board.cell_at(w.board.cell_rect(5, 4).center()) == (5, 4)
         assert w.board.cell_at(w.board.cell_rect(17, 13).center()) == (17, 13)
+
+
+def test_hard_board_fits_minimum_window(qtbot):
+    w = make(qtbot, size=(900, 600))
+    b = w.board
+    assert b.tile_px() >= 20
+    assert b.rect().contains(b.cell_rect(23, 19))

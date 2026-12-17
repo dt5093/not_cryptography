@@ -7,18 +7,17 @@ def fresh(seed=0, **kw):
     return MinesweeperModel(rng=random.Random(seed), **kw)
 
 
-def test_50_mines_on_googles_medium_board():
+def test_99_mines_on_googles_hard_board():
     m = fresh()
-    m.reveal(9, 7)
-    assert (m.w, m.h) == (18, 14)
-    assert sum(map(sum, m.mines)) == 50
-    assert 0.19 < 50 / (18 * 14) < 0.21  # still about as dense as Google's Hard
+    m.reveal(12, 10)
+    assert (m.w, m.h) == (24, 20)
+    assert sum(map(sum, m.mines)) == 99
 
 
 def test_first_click_safe():
     for seed in range(200):
         m = fresh(seed)
-        assert m.reveal(seed % 18, (seed * 7) % 14) != "boom"
+        assert m.reveal(seed % 24, (seed * 7) % 20) != "boom"
 
 
 def test_flood_fill():
@@ -79,24 +78,24 @@ def rigged(mines, w=5, h=5):
 def test_first_click_always_opens_an_empty_patch():
     for seed in range(200):
         m = fresh(seed)
-        x, y = seed % 18, (seed * 7) % 14  # includes corners and edges
+        x, y = seed % 24, (seed * 7) % 20  # includes corners and edges
         m.reveal(x, y)
         assert m.count(x, y) == 0, seed
         assert not any(m.mines[ny][nx] for nx, ny in m._neighbors(x, y))
         assert sum(map(sum, m.revealed)) > 1  # a patch, not one square
-        assert sum(map(sum, m.mines)) == 50
+        assert sum(map(sum, m.mines)) == 99
 
 
 def test_mines_left_counts_down_with_flags():
     m = fresh()
-    m.reveal(9, 7)
-    assert m.mines_left == 50
+    m.reveal(12, 10)
+    assert m.mines_left == 99
     hidden = [(x, y) for y in range(m.h) for x in range(m.w) if not m.revealed[y][x]]
     m.toggle_flag(*hidden[0])
     m.toggle_flag(*hidden[1])
-    assert m.mines_left == 48
+    assert m.mines_left == 97
     m.toggle_flag(*hidden[1])
-    assert m.mines_left == 49
+    assert m.mines_left == 98
 
 
 def test_clicking_number_with_enough_flags_opens_neighbors():
