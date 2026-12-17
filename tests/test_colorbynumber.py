@@ -2,6 +2,7 @@ import random
 
 from notcrypto.games.colorbynumber import (
     PALETTE,
+    PICTURES,
     TARGET,
     ColorByNumberModel,
 )
@@ -53,3 +54,27 @@ def test_paint_out_of_bounds_ignored():
     m.paint(0, 20, 3)
 
 
+
+
+# Near-identical shades: the three pinks, the two teals, lavender and its evil twin.
+TWINS = {frozenset(p) for p in [(1, 2), (1, 3), (2, 3), (4, 5), (0, 9)]}
+
+
+def test_five_pictures_all_valid():
+    assert list(PICTURES) == ["mascot", "padlock", "floppy", "safe", "ghost"]
+    assert PICTURES["mascot"] == TARGET
+    for name, grid in PICTURES.items():
+        assert len(grid) == 20 and all(len(r) == 40 for r in grid), name
+        assert all(0 <= c < 10 for r in grid for c in r), name
+
+
+def test_pictures_are_all_different():
+    grids = [tuple(map(tuple, g)) for g in PICTURES.values()]
+    assert len(set(grids)) == 5
+
+
+def test_every_picture_puts_twin_shades_side_by_side():
+    for name, g in PICTURES.items():
+        pairs = {frozenset((g[y][x], g[y][x + 1])) for y in range(20) for x in range(39)}
+        pairs |= {frozenset((g[y][x], g[y + 1][x])) for y in range(19) for x in range(40)}
+        assert len(pairs & TWINS) >= 2, name

@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import random
+
 from PySide6.QtCore import QPoint, QRect, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QKeyEvent, QMouseEvent, QPainter, QPaintEvent
 from PySide6.QtWidgets import QHBoxLayout, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
-from notcrypto.games.colorbynumber import PALETTE, TARGET, UNPAINTED, ColorByNumberModel
+from notcrypto.games.colorbynumber import PALETTE, PICTURES, UNPAINTED, ColorByNumberModel
 from notcrypto.ui.games.base import GameWidget
 from notcrypto.ui.theme import COLORS
 
@@ -103,8 +105,11 @@ class ColorByNumberWidget(GameWidget):
                     "Eraser (or E) un-paints. Press Done when every cell is correct. Every. Cell.")
     TIME_LIMIT = None
 
-    def __init__(self, progress_label: str = "", parent: QWidget | None = None) -> None:
-        self.model = ColorByNumberModel(TARGET)
+    def __init__(self, progress_label: str = "", picture: list[list[int]] | None = None,
+                 rng: random.Random | None = None, parent: QWidget | None = None) -> None:
+        if picture is None:
+            picture = (rng or random.Random()).choice(list(PICTURES.values()))
+        self.model = ColorByNumberModel(picture)
         self.selected = 0
         super().__init__(progress_label, parent)
         self.setFocusPolicy(Qt.StrongFocus)

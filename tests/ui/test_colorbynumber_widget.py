@@ -1,13 +1,16 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QPushButton
 
-from notcrypto.games.colorbynumber import TARGET, UNPAINTED
+import random
+
+from notcrypto.games.colorbynumber import PICTURES, TARGET, UNPAINTED
 from notcrypto.ui.games import GAME_WIDGETS
 from notcrypto.ui.games.colorbynumber import ColorByNumberWidget
 
 
-def make(qtbot, size=(1100, 800)):
-    w = ColorByNumberWidget(progress_label="Game 1/5")
+def make(qtbot, size=(1100, 800), **kw):
+    kw.setdefault("picture", TARGET)
+    w = ColorByNumberWidget(progress_label="Game 1/5", **kw)
     qtbot.addWidget(w)
     w.resize(*size)
     w.show()
@@ -151,3 +154,25 @@ def test_one_erased_cell_loses(qtbot):
     qtbot.mouseClick(w.grid, Qt.LeftButton, pos=w.grid.cell_rect(0, 0).center())
     assert w.model.wrong_count() == 1
     assert _press_done(qtbot, w) is False
+
+
+def test_each_run_picks_one_of_the_five_pictures(qtbot):
+    seen = set()
+    for seed in range(40):
+        w = ColorByNumberWidget(rng=random.Random(seed))
+        qtbot.addWidget(w)
+        name = next(n for n, g in PICTURES.items() if g == w.model.target)
+        seen.add(name)
+    assert seen == set(PICTURES)
+
+
+def test_a_given_picture_is_used(qtbot):
+    w = make(qtbot, picture=PICTURES["ghost"])
+    assert w.model.target == PICTURES["ghost"]
+
+
+def test_every_picture_can_be_painted_by_hand_and_won(qtbot):
+    for name, grid in PICTURES.items():
+        w = make(qtbot, size=(900, 680), picture=grid)
+        _paint_by_hand(qtbot, w, grid)
+        assert _press_done(qtbot, w) is True, name
