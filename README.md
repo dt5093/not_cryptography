@@ -4,7 +4,7 @@ File "encryption" where the lock is five infuriating mini-games.
 
 Lock a file, send the `.annoyed` result to a friend, and watch them suffer through:
 
-1. **Runaway Button**: click DECRYPT. It teleports whenever your mouse gets close.
+1. **Safe Cracker**: turn the dial right, left, right. A click and a wobble mean you're on the number. Go one past and start over. 90 seconds.
 2. **Color by Number**: 800 cells, 10 colors, several of them basically the same color.
 3. **On-Screen Piano**: play a mystery melody from an unhelpful hint. One wrong note and you start over.
 4. **Please Wait**: wait an hour, or drag a heavy, slippery needle to FINISH.

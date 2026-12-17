@@ -34,7 +34,7 @@ def main(out: Path) -> None:
             window.grab().save(str(out / f"page-{name}-{w}.png"))
         gauntlet = window.page("gauntlet")
         for game_id, cls in GAME_WIDGETS.items():
-            kw = {"rng": random.Random(1)} if game_id in ("minesweeper", "runaway") else {}
+            kw = {"rng": random.Random(1)} if game_id in ("minesweeper", "safecracker", "colorbynumber") else {}
             if game_id == "piano":
                 kw = {"rng": random.Random(1), "boot_seconds": 0}
             game = cls(progress_label="Game 3/5", **kw)

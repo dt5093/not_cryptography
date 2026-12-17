@@ -31,7 +31,7 @@ security, and that's fine.
 
 ## Approaches considered
 - **Python + Textual (chosen):** real-app look in the terminal, with mouse
-  support. That support is needed for the runaway button, painting, minesweeper and the needle.
+  support. That support is needed for the safe dial, painting, minesweeper and the needle.
   Recipients need Python and a `pip install` (textual, numpy, sounddevice).
 - Plain Python/curses: no install, but keyboard only and plainer.
 - Node + Ink: weaker mouse support and needs Node. No advantage here.
@@ -57,16 +57,18 @@ Run `python notcrypto.py` (or `python notcrypto.py path/to/file.annoyed`).
 Every game is a real test with no auto-pass and no mercy. **Failing a game
 sends you back one game**, or to the first game's restart if you're on game one.
 
-1. **Runaway Button:** a big "DECRYPT" button in a box. When the mouse gets within
-   a few cells, it teleports to a random spot. After each teleport it's dizzy for
-   0.8 s and can't run (and it glides there in 0.25 s), so you catch it by being quick. Timer 30 s, and running out
-   fails. It's the only game with a clock.
+1. **Safe Cracker:** a big combination dial. Three random numbers 0–99, turned
+   right, left, right; drag the dial or nudge it one notch with ← →. Landing on the
+   number you're after plays a soft click and wobbles the dial (so it works muted).
+   Reverse right there to lock it in. Going one notch past it, or reversing anywhere
+   else, slips you back to the first number with the same combination. Timer 90 s;
+   running out fails, and the next try gets a new combination. It's the only game with a clock.
 
 2. **Color by Number:** a roughly 40×20 grid of numbered cells with a palette of
    about 10 colors. Pick a color, then click or drag to paint. Several colors are
    near-identical shades (three pinks, two teals). No timer; you only win
-   if every cell is correct when you press "Done." The finished picture is smug
-   (for example, the mascot being rude).
+   if every cell is correct when you press "Done." Five pictures (smug mascot, padlock with a face, TOP SECRET floppy,
+   safe door, ghost with a key); each run picks one.
 
 3. **On-Screen Piano:** an on-screen piano "launches" (with a fake boot-up
    animation), and computer keys play notes with real sound (A=C, W=C♯, S=D…).
@@ -82,10 +84,10 @@ sends you back one game**, or to the first game's restart if you're on game one.
    with the mouse and drag it to FINISH. The needle is heavy: it slips back toward
    the start if you let go or drag too fast.
 
-5. **Minesweeper:** a **31×31 board with 198 mines** (961 cells, 20.60% density,
-   the same as Expert with twice the mines). Left-click reveals, right-click flags.
-   Standard first-click-safe rule. Guessing will sometimes be needed. Hitting a
-   mine fails.
+5. **Minesweeper:** Google's Hard board, **24×20 with 99 mines**, on Google rules:
+   the first click always opens a patch, right-click (or Control-click) flags, and
+   clicking a number with enough flags digs the rest. Guessing will sometimes be
+   needed. Hitting a mine fails.
 
 ## Scrambler: byte-level Enigma
 A real Enigma design, widened from 26 letters to all 256 byte values:

@@ -10,7 +10,7 @@ FOOTNOTE = "* the military in question is a toddler with a stick"
 MASCOT_SAYS = "hiii!! i scramble files :3\nand then i make your friends\nplay games until they cry"
 
 GAME_NAMES = {
-    "runaway": "Runaway Button",
+    "safecracker": "Safe Cracker",
     "colorbynumber": "Color by Number",
     "piano": "On-Screen Piano",
     "pleasewait": "Please Wait",

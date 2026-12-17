@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import random
 
-GAME_IDS = ("runaway", "colorbynumber", "piano", "pleasewait", "minesweeper")
+GAME_IDS = ("safecracker", "colorbynumber", "piano", "pleasewait", "minesweeper")
 
 
 class Gauntlet:

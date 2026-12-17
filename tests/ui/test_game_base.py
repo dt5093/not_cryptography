@@ -57,8 +57,9 @@ def test_no_time_limit_never_loses(qtbot):
     assert results == [] and w.time_left() is None
 
 
-def test_only_runaway_has_a_clock():
+def test_only_safecracker_has_a_clock():
     from notcrypto.ui.games import GAME_WIDGETS
+    assert "runaway" not in GAME_WIDGETS
     limits = {game_id: cls.TIME_LIMIT for game_id, cls in GAME_WIDGETS.items()}
-    assert limits.pop("runaway") == 30
+    assert limits.pop("safecracker") == 90
     assert limits and all(limit is None for limit in limits.values()), limits

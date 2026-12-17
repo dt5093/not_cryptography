@@ -52,7 +52,7 @@ TERMS_TEXT = "TERMS & CONDITIONS OF NOT-CRYPTOGRAPHY 101\n\n" + "\n\n".join(
 
 PACK_NAMES = [
     "regret_assets_v2.pak",
-    "runaway_button_legs.dll",
+    "safe_stethoscope.dll",
     "pinks_that_are_the_same.icc",
     "mystery_melodies_unhelpful.mid",
     "heavy_needle_physics.bin",
