@@ -30,8 +30,11 @@ class GameScreen(Screen[bool]):
         width: 100%; height: 3; content-align: center middle;
         background: #f6b8d1; color: #2a2238; text-style: bold;
     }
-    #game-body { width: 100%; height: 1fr; align: center top; }
-    #game-instructions { width: 100%; height: auto; color: #c9b8f0; padding: 0 2; text-align: center; }
+    #game-body { width: 100%; height: 1fr; align: center middle; }
+    #game-content { width: 100%; height: auto; align: center top; }
+    #game-instructions {
+        width: 100%; height: auto; color: #c9b8f0; padding: 0 2 1 2; text-align: center;
+    }
     """
 
     def __init__(self, progress_label: str = "", **kwargs) -> None:
@@ -43,10 +46,12 @@ class GameScreen(Screen[bool]):
 
     def compose(self) -> ComposeResult:
         yield Static(self._header_text(), id="game-header")
-        if self.INSTRUCTIONS:
-            yield Static(self.INSTRUCTIONS, id="game-instructions")
         with Vertical(id="game-body"):
-            yield from self.compose_game()
+            # Instructions travel with the game, so they stay just above it when centered
+            if self.INSTRUCTIONS:
+                yield Static(self.INSTRUCTIONS, id="game-instructions")
+            with Vertical(id="game-content"):
+                yield from self.compose_game()
 
     def compose_game(self) -> ComposeResult:
         return iter(())
