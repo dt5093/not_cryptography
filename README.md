@@ -86,6 +86,9 @@ Press **M** (or the 🔊 button in the corner) to mute; NC101 remembers.
 - The games: [Flowerbed Fields [Loop]](https://opengameart.org/content/flowerbed-fields-loop)
   by Zane Little Music (CC0)
 - Lotería: an original mariachi loop, composed in code by `scripts/make_music.py`
+- The piano game: a real Steinway grand, from the
+  [Versilian Community Sample Library](https://github.com/sgossner/VCSL) (CC0), trimmed to the
+  game's 17 keys by `scripts/make_piano.py`
 
 Both CC0 tracks are converted to mono 22 kHz WAV in `assets/music/`. Credit isn't required for
 CC0, but they earned it.

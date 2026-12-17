@@ -137,20 +137,39 @@ def _ensure_stream() -> bool:
         return False
 
 
+def _assets() -> Path:
+    """The assets folder, from the source tree or from inside a packaged build."""
+    return Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1])) / "assets"
+
+
 def music_dir() -> Path:
-    """assets/music, from the source tree or from inside a packaged build."""
-    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
-    return base / "assets" / "music"
+    return _assets() / "music"
+
+
+def piano_dir() -> Path:
+    return _assets() / "piano"
+
+
+def _read_wav(path: Path) -> np.ndarray:
+    with wave.open(str(path)) as w:
+        raw = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2")
+    return raw.astype(np.float32) / 32768
 
 
 def load_track(name: str) -> np.ndarray:
     if name not in _cache:
-        with wave.open(str(music_dir() / TRACKS[name])) as w:
-            raw = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2")
-        samples = raw.astype(np.float32) / 32768
+        samples = _read_wav(music_dir() / TRACKS[name])
         rms = float(np.sqrt(np.mean(samples ** 2))) or 1.0
         _cache[name] = samples * (MUSIC_RMS / rms)
     return _cache[name]
+
+
+def load_note(note: str) -> np.ndarray:
+    """A real Steinway playing this note, e.g. "C#4" (made by scripts/make_piano.py)."""
+    key = f"piano {note}"
+    if key not in _cache:
+        _cache[key] = _read_wav(piano_dir() / f"{note.replace('#', 's')}.wav")
+    return _cache[key]
 
 
 # What the rest of the app calls -------------------------------------------------
@@ -165,6 +184,19 @@ def play_tone(freq: float, duration: float = 0.3, volume: float = 1.0) -> None:
         wave_[-fade:] *= ramp[::-1]
     if _ensure_stream():
         _mixer.add_effect(wave_)
+
+
+def play_note(note: str) -> None:
+    """One piano key. Notes ring over each other, like on a real piano."""
+    try:
+        samples = load_note(note)
+    except (OSError, wave.Error, EOFError):
+        from notcrypto.games.piano import note_freq  # noqa: PLC0415
+
+        play_tone(note_freq(note))
+        return
+    if _ensure_stream():
+        _mixer.add_effect(samples)
 
 
 def play_music(name: str) -> None:

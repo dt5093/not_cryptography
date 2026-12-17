@@ -9,8 +9,7 @@ from PySide6.QtGui import QColor, QFont, QKeyEvent, QMouseEvent, QPainter, QPain
 from PySide6.QtWidgets import QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from notcrypto import audio
-from notcrypto.games.piano import (KEYMAP, MELODIES, Melody, PianoModel, key_letters,
-                                   note_freq)
+from notcrypto.games.piano import KEYMAP, MELODIES, Melody, PianoModel, key_letters
 from notcrypto.ui.games.base import GameWidget
 from notcrypto.ui.theme import COLORS
 
@@ -180,7 +179,7 @@ class PianoWidget(GameWidget):
         if not self.booted or self.is_finished or letter not in KEYMAP:
             return
         note = KEYMAP[letter]
-        audio.play_tone(note_freq(note))
+        audio.play_note(note)
         self.keys.lit = letter
         self.keys.update()
         QTimer.singleShot(LIGHT_MS, self, self._unlight)
