@@ -96,4 +96,4 @@ def test_mac_quick_action_uses_app_binary(tmp_path, monkeypatch):
     doc = plistlib.loads((wf / "Contents/document.wflow").read_bytes())
     command = doc["actions"][0]["action"]["ActionParameters"]["COMMAND_STRING"]
     assert command.startswith("'/Applications/NC101.app/Contents/MacOS/NC101' --lock-in-place")
-    assert any(c[-1] == "/Applications/NC101.app" for c in calls if "lsregister" in c[0])
+    assert any(Path(c[-1]) == Path("/Applications/NC101.app") for c in calls if "lsregister" in c[0])
