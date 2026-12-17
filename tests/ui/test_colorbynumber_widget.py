@@ -79,3 +79,25 @@ def test_clicks_hit_the_right_cell_at_two_sizes(qtbot):
         qtbot.wait(50)
         assert w.grid.cell_at(w.grid.cell_rect(7, 3).center()) == (7, 3)
         assert w.grid.cell_at(w.grid.cell_rect(39, 19).center()) == (39, 19)
+
+
+def test_eraser_unpaints_a_cell(qtbot):
+    w = make(qtbot)
+    pos = w.grid.cell_rect(3, 2).center()
+    w.select(4)
+    qtbot.mouseClick(w.grid, Qt.LeftButton, pos=pos)
+    assert w.model.cells[2][3] == 4
+    eraser = w.findChild(QPushButton, "swatch-eraser")
+    assert eraser.focusPolicy() == Qt.NoFocus
+    qtbot.mouseClick(eraser, Qt.LeftButton)
+    assert w.selected == UNPAINTED
+    qtbot.mouseClick(w.grid, Qt.LeftButton, pos=pos)
+    assert w.model.cells[2][3] == UNPAINTED
+
+
+def test_e_key_picks_the_eraser_and_digits_switch_back(qtbot):
+    w = make(qtbot)
+    qtbot.keyClick(w, Qt.Key_E)
+    assert w.selected == UNPAINTED
+    qtbot.keyClick(w, Qt.Key_7)
+    assert w.selected == 7

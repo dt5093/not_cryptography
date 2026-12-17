@@ -100,7 +100,7 @@ class PaintGrid(QWidget):
 class ColorByNumberWidget(GameWidget):
     TITLE = "Color by Number"
     INSTRUCTIONS = ("Pick a color (click a swatch or press 0-9), then click or drag to paint. "
-                    "Press Done when every cell is correct. Every. Cell.")
+                    "Eraser (or E) un-paints. Press Done when every cell is correct. Every. Cell.")
     TIME_LIMIT = None
 
     def __init__(self, progress_label: str = "", parent: QWidget | None = None) -> None:
@@ -123,6 +123,12 @@ class ColorByNumberWidget(GameWidget):
             b.clicked.connect(lambda _=False, i=i: self.select(i))
             self.swatches.append(b)
             row.addWidget(b)
+        row.addSpacing(12)
+        self.eraser = QPushButton("Eraser", objectName="swatch-eraser")
+        self.eraser.setFixedHeight(46)
+        self.eraser.setFocusPolicy(Qt.NoFocus)
+        self.eraser.clicked.connect(lambda: self.select(UNPAINTED))
+        row.addWidget(self.eraser)
         row.addSpacing(24)
         done = QPushButton("Done", objectName="done")
         done.setProperty("kind", "pink")
@@ -133,7 +139,8 @@ class ColorByNumberWidget(GameWidget):
         body.addLayout(row)
 
     def select(self, index: int) -> None:
-        if not 0 <= index < len(PALETTE):
+        """Pick palette color `index`, or UNPAINTED for the eraser."""
+        if index != UNPAINTED and not 0 <= index < len(PALETTE):
             return
         self.selected = index
         for i, b in enumerate(self.swatches):
@@ -141,14 +148,21 @@ class ColorByNumberWidget(GameWidget):
             b.setStyleSheet(
                 f"background: {PALETTE[i]}; color: {text_color(PALETTE[i])}; border-radius: 23px;"
                 f" border: 4px solid {ring}; padding: 0; font-weight: 800;")
+        ring = COLORS["butter"] if index == UNPAINTED else "#5a5478"
+        self.eraser.setStyleSheet(
+            f"background: {EMPTY[0]}; color: {COLORS['lavender']}; border-radius: 23px;"
+            f" border: 4px solid {ring}; padding: 0 16px; font-weight: 800;")
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
         self.setFocus()
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
-        if event.text().isdigit() and not event.modifiers() & (Qt.ControlModifier | Qt.MetaModifier):
+        plain = not event.modifiers() & (Qt.ControlModifier | Qt.MetaModifier)
+        if plain and event.text().isdigit():
             self.select(int(event.text()))
+        elif plain and event.text().lower() == "e":
+            self.select(UNPAINTED)
         else:
             super().keyPressEvent(event)
 

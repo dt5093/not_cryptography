@@ -18,7 +18,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-VERSION = "2.0.4"
+VERSION = "2.0.5"
 
 
 def artifact_name() -> str:
