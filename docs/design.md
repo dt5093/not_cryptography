@@ -5,7 +5,7 @@
 > `docs/superpowers/specs/2026-12-16-qt-window-design.md`.
 
 ## Intent
-A joke "file encryption" tool. The lock is a gauntlet of five hard, infuriating
+A joke "file encryption" tool. The lock is a gauntlet of six hard, infuriating
 mini-games. You lock a file and send it to a friend. To get it back, they open
 the app in their terminal and suffer.
 
@@ -17,7 +17,7 @@ security, and that's fine.
 - A terminal app (Python + Textual) that looks polished and cutesy, with mouse support.
 - Lock any file into a `.annoyed` file, scrambled by an Enigma-style rotor machine.
 - Unlock gives back the original file, **byte for byte identical**.
-- **Always five games, and they're genuinely difficult.** No auto-passing,
+- **Always six games, and they're genuinely difficult.** No auto-passing,
   no difficulty that softens over time, and no guarantee that anyone can beat them.
 
 ## Non-goals
@@ -49,11 +49,11 @@ Run `python notcrypto.py` (or `python notcrypto.py path/to/file.annoyed`).
 4. **Lock flow:** pick a file. The machine is set up randomly, the file is run
    through it, and `<name>.annoyed` is written next to the original, which is
    left untouched. The screen shows the "daily key sheet" it used, for flavor.
-5. **Unlock flow:** pick a `.annoyed` file. Then you play all five games in random order.
+5. **Unlock flow:** pick a `.annoyed` file. Then you play all six games in random order.
    Beating the fifth runs the file back through the machine and writes the
    original. If that name is already taken, it uses `name (unlocked).ext`.
 
-## Games (all five, every time)
+## Games (all six, every time)
 Every game is a real test with no auto-pass and no mercy. **Failing a game
 sends you back one game**, or to the first game's restart if you're on game one.
 
@@ -88,6 +88,15 @@ sends you back one game**, or to the first game's restart if you're on game one.
    the first click always opens a patch, right-click (or Control-click) flags, and
    clicking a number with enough flags digs the rest. Guessing will sometimes be
    needed. Hitting a mine fails.
+
+6. **Lotería:** a 54-card deck (our own emoji pictures; El Negrito and El Apache are
+   swapped for El Elote and La Piñata) and your 5-high by 4-across tabla. A card is
+   called every 3 s with a riddle line. Click it on your tabla before the next call or
+   you lose. Any row, column or the four corners wins once you press ¡Lotería!; pressing
+   it without a line loses. Three neighbors play too: Mateo (1 board, misses ~40%),
+   Don Chuy (2 boards, misses calls while gossiping) and Abuela (3 boards, never misses,
+   shouts in 1 s). A neighbor winning just deals a new round. A sharp player wins about
+   1 round in 5, so a game is about 5 minutes.
 
 ## Scrambler: byte-level Enigma
 A real Enigma design, widened from 26 letters to all 256 byte values:

@@ -26,7 +26,7 @@ MAGIC = b"NOTCRYPTO3\n"
 NOTE = (b"This file is locked with NC101 (Not-Cryptography 101).\n"
         b"To open it, download NC101 for your computer from:\n"
         b"https://github.com/dt5093/not_cryptography/releases/latest\n"
-        b"Open NC101 once, then double-click this file. Then win five games. Good luck.\n")
+        b"Open NC101 once, then double-click this file. Then win six games. Good luck.\n")
 NOTE_END = b"\n---\n"
 HEADER_LEN_BYTES = 4
 HEADER_SETTINGS = random_settings(random.Random(1937))

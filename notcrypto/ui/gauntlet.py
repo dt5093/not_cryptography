@@ -1,4 +1,4 @@
-"""The gauntlet page: five games in a row, in its own stack, with a lobby between games."""
+"""The gauntlet page: six games in a row, in its own stack, with a lobby between games."""
 
 from __future__ import annotations
 
@@ -125,7 +125,7 @@ class GauntletPage(QWidget):
             self.failures += 1
             message = f"You lost {lost_name}. Back you go."
         if self.gauntlet.done:
-            self.status.setText(f"All five games beaten!\nFailures along the way: {self.failures}")
+            self.status.setText(f"All six games beaten!\nFailures along the way: {self.failures}")
             self.message.setText("Running the Enigma backwards…")
             path = self.path
             run_in_thread(lambda: unlock_file(path, remove_locked=True),

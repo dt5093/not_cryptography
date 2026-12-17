@@ -311,7 +311,7 @@ class UnlockPage(_FilePage):
 
     def __init__(self) -> None:
         super().__init__("🔓 Unlock a file", "Drop a .annoyed file here",
-                         "Five games. Random order. Lose one and you go back one.",
+                         "Six games. Random order. Lose one and you go back one.",
                          "Locked files (*.annoyed);;All files (*)")
 
     def choose(self, path: Path) -> None:
@@ -319,7 +319,7 @@ class UnlockPage(_FilePage):
         run_in_thread(lambda: read_annoyed(path), lambda _locked: self._ok(path), self._failed)
 
     def _ok(self, path: Path) -> None:
-        self.show_message("Five games. Random order. Lose one and you go back one.")
+        self.show_message("Six games. Random order. Lose one and you go back one.")
         self.start_gauntlet.emit(path)
 
     def _failed(self, e: Exception) -> None:

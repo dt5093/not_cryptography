@@ -1,6 +1,6 @@
 # Someone sent you a file. I'm sorry.
 
-They used **Not-Cryptography 101** to lock it. To get it back you'll need to beat five mini-games.
+They used **Not-Cryptography 101** to lock it. To get it back you'll need to beat six mini-games.
 
 ## 1. Get the app
 
@@ -39,7 +39,7 @@ Agree to the terms (you have to scroll all the way down first), wait for the "do
 then choose **Unlock a file** and drop the `.annoyed` file on the dashed box
 (or click **Choose file…**).
 
-Beat all five games. Lose one and you go back one. The `.annoyed` file turns back into the original.
+Beat all six games. Lose one and you go back one. The `.annoyed` file turns back into the original.
 
 ## Bonus: lock your own files
 

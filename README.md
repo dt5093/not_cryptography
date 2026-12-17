@@ -1,6 +1,6 @@
 # Not-Cryptography 101
 
-File "encryption" where the lock is five infuriating mini-games.
+File "encryption" where the lock is six infuriating mini-games.
 
 Lock a file, send the `.annoyed` result to a friend, and watch them suffer through:
 
@@ -9,6 +9,7 @@ Lock a file, send the `.annoyed` result to a friend, and watch them suffer throu
 3. **On-Screen Piano**: play a mystery melody from an unhelpful hint. One wrong note and you start over.
 4. **Please Wait**: wait an hour, or drag a heavy, slippery needle to FINISH.
 5. **Minesweeper**: Google rules, 24×20, 99 mines (Google's Hard).
+6. **Lotería**: mark every called card on your 5×4 tabla and get a line before Abuela does. Miss a call and you lose.
 
 The games come in random order. Lose one and you go back one.
 

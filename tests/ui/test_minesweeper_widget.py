@@ -9,7 +9,7 @@ from notcrypto.ui.games.minesweeper import MinesweeperWidget
 
 def make(qtbot, size=(1100, 800), **kw):
     kw.setdefault("rng", random.Random(5))
-    w = MinesweeperWidget(progress_label="Game 1/5", **kw)
+    w = MinesweeperWidget(progress_label="Game 1/6", **kw)
     qtbot.addWidget(w)
     w.resize(*size)
     w.show()

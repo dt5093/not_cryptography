@@ -39,7 +39,7 @@ def test_start_path_goes_to_gauntlet_after_download(qtbot, monkeypatch, tmp_path
 
 
 def test_gauntlet_win_all_restores_file_and_removes_annoyed(qtbot, monkeypatch, tmp_path):
-    stub_games(monkeypatch, [True] * 5)
+    stub_games(monkeypatch, [True] * 6)
     path = locked(tmp_path)
     w = make_window(qtbot)
     get_to_home(qtbot, w)
@@ -58,7 +58,7 @@ def test_gauntlet_fail_goes_back(qtbot, monkeypatch, tmp_path):
     g = w.page("gauntlet")
     qtbot.waitUntil(lambda: g.failures == 1 and g.current_game is not None, timeout=10000)
     assert g.gauntlet.index == 1
-    assert g.current_game.progress_label == "Game 2/5"
+    assert g.current_game.progress_label == "Game 2/6"
 
 
 def test_second_file_while_running_is_refused(qtbot, monkeypatch, tmp_path):

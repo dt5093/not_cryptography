@@ -11,7 +11,7 @@ from notcrypto.ui.games.safecracker import NOTCH_DEGREES, SafeCrackerWidget
 
 
 def make(qtbot, combo=(5, 90, 10), size=(1100, 800)):
-    w = SafeCrackerWidget(progress_label="Game 1/5", rng=random.Random(4))
+    w = SafeCrackerWidget(progress_label="Game 1/6", rng=random.Random(4))
     qtbot.addWidget(w)
     w.resize(*size)
     w.show()

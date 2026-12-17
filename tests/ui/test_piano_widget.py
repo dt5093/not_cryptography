@@ -10,7 +10,7 @@ TINY = Melody("t", ["C4", "E4", "G4"], "a tiny hint")
 def make(qtbot, size=(1100, 800), **kw):
     kw.setdefault("melody", TINY)
     kw.setdefault("boot_seconds", 0)
-    w = PianoWidget(progress_label="Game 1/5", **kw)
+    w = PianoWidget(progress_label="Game 1/6", **kw)
     qtbot.addWidget(w)
     w.resize(*size)
     w.show()

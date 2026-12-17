@@ -15,6 +15,7 @@ GAME_NAMES = {
     "piano": "On-Screen Piano",
     "pleasewait": "Please Wait",
     "minesweeper": "Minesweeper",
+    "loteria": "Lotería",
 }
 ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"]
 

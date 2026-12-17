@@ -1,4 +1,4 @@
-"""NC101's one window: a stack of pages, the five-game run, and the secret Ctrl+D."""
+"""NC101's one window: a stack of pages, the six-game run, and the secret Ctrl+D."""
 
 from __future__ import annotations
 
@@ -92,7 +92,7 @@ class MainWindow(QMainWindow):
         self.page("gauntlet").start(path)
 
     def _check_then_start(self, path: Path) -> None:
-        """Read the file's header first, so a broken file fails now, not after five games."""
+        """Read the file's header first, so a broken file fails now, not after six games."""
         self.show_page("unlock")
         self.page("unlock").choose(path)
 

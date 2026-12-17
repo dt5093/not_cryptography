@@ -1,4 +1,4 @@
-"""The five games as Qt widgets, by gauntlet id."""
+"""The six games as Qt widgets, by gauntlet id."""
 
 from __future__ import annotations
 

@@ -132,7 +132,7 @@ def test_skip_level_during_games(qtbot, monkeypatch, tmp_path):
     qtbot.mouseClick(find(choice, QPushButton, "mk-skip"), Qt.LeftButton)
     qtbot.waitUntil(lambda: g.gauntlet.index == 1 and g.current_game is not None, timeout=5000)
     assert g.failures == 0
-    assert g.current_game.progress_label == "Game 2/5"
+    assert g.current_game.progress_label == "Game 2/6"
     assert not dialog(w).isVisible()
 
 

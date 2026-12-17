@@ -1,10 +1,10 @@
-"""Five games, random order. Win moves you forward; fail sends you back one."""
+"""Six games, random order. Win moves you forward; fail sends you back one."""
 
 from __future__ import annotations
 
 import random
 
-GAME_IDS = ("safecracker", "colorbynumber", "piano", "pleasewait", "minesweeper")
+GAME_IDS = ("safecracker", "colorbynumber", "piano", "pleasewait", "minesweeper", "loteria")
 
 
 class Gauntlet:

@@ -10,7 +10,7 @@ from notcrypto.ui.games.colorbynumber import ColorByNumberWidget
 
 def make(qtbot, size=(1100, 800), **kw):
     kw.setdefault("picture", TARGET)
-    w = ColorByNumberWidget(progress_label="Game 1/5", **kw)
+    w = ColorByNumberWidget(progress_label="Game 1/6", **kw)
     qtbot.addWidget(w)
     w.resize(*size)
     w.show()

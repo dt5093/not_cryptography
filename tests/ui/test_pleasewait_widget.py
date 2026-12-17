@@ -6,7 +6,7 @@ from notcrypto.ui.games.pleasewait import PleaseWaitWidget
 
 
 def make(qtbot):
-    w = PleaseWaitWidget(progress_label="Game 1/5")
+    w = PleaseWaitWidget(progress_label="Game 1/6")
     qtbot.addWidget(w)
     w.resize(1100, 800)
     w.show()

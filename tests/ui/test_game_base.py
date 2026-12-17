@@ -14,7 +14,7 @@ class Untimed(GameWidget):
 
 
 def make(qtbot, cls=Timed):
-    w = cls(progress_label="Game 1/5")
+    w = cls(progress_label="Game 1/6")
     qtbot.addWidget(w)
     return w
 
@@ -22,7 +22,7 @@ def make(qtbot, cls=Timed):
 def test_header_shows_progress_title_and_clock(qtbot):
     w = make(qtbot)
     text = w.findChild(QLabel, "game-header").text()
-    assert "Game 1/5" in text and "Timed" in text and "00:30" in text
+    assert "Game 1/6" in text and "Timed" in text and "00:30" in text
 
 
 def test_running_out_of_time_loses(qtbot):
