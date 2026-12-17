@@ -1,5 +1,9 @@
 # Not-Cryptography 101: Design
 
+> **Update (v2.0):** the UI moved from the terminal (Textual) to its own window (Qt, via PySide6).
+> The games' rules, the file format and the master key are unchanged. See
+> `docs/superpowers/specs/2026-12-16-qt-window-design.md`.
+
 ## Intent
 A joke "file encryption" tool. The lock is a gauntlet of five hard, infuriating
 mini-games. You lock a file and send it to a friend. To get it back, they open

@@ -5,7 +5,7 @@ from notcrypto import integration
 
 
 def test_mac_bundle_detection():
-    exe = "/Applications/NC101.app/Contents/Resources/NotCryptography"
+    exe = "/Applications/NC101.app/Contents/MacOS/NC101"
     assert integration.mac_bundle_for(exe) == Path("/Applications/NC101.app")
     assert integration.mac_bundle_for("/usr/local/bin/python3") is None
 
@@ -13,7 +13,7 @@ def test_mac_bundle_detection():
 def test_mac_quick_action_files(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(integration.subprocess, "run", lambda *a, **k: calls.append(a[0]))
-    exe = "/Applications/NC101.app/Contents/Resources/NotCryptography"
+    exe = "/Applications/NC101.app/Contents/MacOS/NC101"
     wf = integration.install_mac(exe, services_dir=tmp_path)
     assert wf == tmp_path / "Encrypt with NC101.workflow"
     info = plistlib.loads((wf / "Contents/Info.plist").read_bytes())
@@ -30,7 +30,7 @@ def test_mac_quick_action_files(tmp_path, monkeypatch):
 
 def test_mac_install_is_idempotent(tmp_path, monkeypatch):
     monkeypatch.setattr(integration.subprocess, "run", lambda *a, **k: None)
-    exe = "/Applications/NC101.app/Contents/Resources/NotCryptography"
+    exe = "/Applications/NC101.app/Contents/MacOS/NC101"
     integration.install_mac(exe, services_dir=tmp_path)
     integration.install_mac(exe, services_dir=tmp_path)
     assert [p.name for p in tmp_path.iterdir()] == ["Encrypt with NC101.workflow"]
@@ -78,7 +78,22 @@ def test_ensure_installed_once_per_location(monkeypatch):
     called = []
     monkeypatch.setattr(integration, "install", lambda: called.append(1) or "ok")
     monkeypatch.setattr(integration.sys, "frozen", True, raising=False)
-    monkeypatch.setattr(integration.sys, "executable", "/Applications/NC101.app/Contents/Resources/x")
+    monkeypatch.setattr(integration.sys, "executable", "/Applications/NC101.app/Contents/MacOS/NC101")
     integration.ensure_installed()
     integration.ensure_installed()
     assert called == [1]
+
+
+def test_mac_quick_action_uses_app_binary(tmp_path, monkeypatch):
+    """The Qt app's binary lives in Contents/MacOS; the right-click menu must run that one."""
+    calls = []
+    monkeypatch.setattr(integration.subprocess, "run", lambda *a, **k: calls.append(a[0]))
+    monkeypatch.setattr(integration.sys, "platform", "darwin")
+    monkeypatch.setattr(integration.sys, "executable", "/Applications/NC101.app/Contents/MacOS/NC101")
+    monkeypatch.setattr(integration.Path, "home", lambda: tmp_path)
+    integration.install()
+    wf = tmp_path / "Library" / "Services" / "Encrypt with NC101.workflow"
+    doc = plistlib.loads((wf / "Contents/document.wflow").read_bytes())
+    command = doc["actions"][0]["action"]["ActionParameters"]["COMMAND_STRING"]
+    assert command.startswith("'/Applications/NC101.app/Contents/MacOS/NC101' --lock-in-place")
+    assert any(c[-1] == "/Applications/NC101.app" for c in calls if "lsregister" in c[0])

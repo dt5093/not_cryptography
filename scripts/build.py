@@ -1,4 +1,4 @@
-"""Build a single-file, double-clickable executable for the current OS.
+"""Build a double-clickable NC101 for the current OS (NC101.app on macOS, one file elsewhere).
 
     python scripts/build.py
 
@@ -8,6 +8,7 @@ Output lands in dist/. Run on each OS you want a build for (the GitHub workflow 
 from __future__ import annotations
 
 import importlib.util
+import os
 import platform
 import plistlib
 import shutil
@@ -17,7 +18,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-VERSION = "1.1"
+VERSION = "2.0"
 
 
 def artifact_name() -> str:
@@ -27,44 +28,57 @@ def artifact_name() -> str:
     return f"NotCryptography-{system}-{machine}"
 
 
-def main() -> int:
-    import PyInstaller.__main__
-
-    name = artifact_name()
+def pyinstaller_args(name: str, mac: bool) -> list[str]:
     args = [
         str(ROOT / "notcrypto.py"),
-        "--onefile",
-        "--console",
+        "--windowed",
         "--name", name,
         "--distpath", str(ROOT / "dist"),
         "--workpath", str(ROOT / "build"),
         "--specpath", str(ROOT / "build"),
         "--noconfirm",
         "--clean",
-        "--collect-all", "textual",
-        "--collect-submodules", "rich",
         "--collect-submodules", "notcrypto",
+        "--add-data", f"{ROOT / 'assets' / 'icon.png'}{os.pathsep}assets",
     ]
-    if sys.platform == "win32":
-        args += ["--icon", str(ROOT / "assets" / "icon.ico")]
+    if mac:
+        # One folder inside NC101.app starts much faster than a self-unpacking single file.
+        args += ["--onedir", "--icon", str(ROOT / "assets" / "icon.icns"),
+                 "--osx-bundle-identifier", "com.nc101.app"]
+    else:
+        args += ["--onefile"]
+        if sys.platform == "win32":
+            args += ["--icon", str(ROOT / "assets" / "icon.ico")]
     if importlib.util.find_spec("_sounddevice_data"):  # bundled PortAudio (macOS/Windows)
         args += ["--collect-all", "_sounddevice_data"]
-    PyInstaller.__main__.run(args)
+    return args
 
-    exe = ROOT / "dist" / (name + (".exe" if sys.platform == "win32" else ""))
+
+def main() -> int:
+    import PyInstaller.__main__
+
+    mac = sys.platform == "darwin"
+    name = artifact_name()
+    PyInstaller.__main__.run(pyinstaller_args("NC101" if mac else name, mac))
+    archive = ROOT / "dist" / f"{name}.zip"
+    archive.unlink(missing_ok=True)
+
+    if mac:
+        app = finish_mac_app(ROOT / "dist" / "NC101.app")
+        exe = app / "Contents" / "MacOS" / "NC101"
+    else:
+        exe = ROOT / "dist" / (name + (".exe" if sys.platform == "win32" else ""))
     print(f"\nBuilt {exe}\nChecking it works…")
     if subprocess.call([str(exe), "--self-test"]) != 0:
         return 1
-    archive = ROOT / "dist" / f"{name}.zip"
-    if sys.platform == "darwin":
-        app = build_mac_app(exe)
+
+    if mac:
         # ditto keeps the .app bundle (permissions, signature) intact inside the zip
         staging = ROOT / "build" / "zip-staging"
         shutil.rmtree(staging, ignore_errors=True)
         staging.mkdir(parents=True)
         shutil.copytree(app, staging / app.name, symlinks=True)
         shutil.copy(ROOT / "FRIENDS.md", staging / "HOW TO OPEN.md")
-        archive.unlink(missing_ok=True)
         subprocess.run(["ditto", "-c", "-k", "--sequesterRsrc", str(staging), str(archive)],
                        check=True)
     else:
@@ -76,52 +90,13 @@ def main() -> int:
     return 0
 
 
-APPLET = r'''
-on run
-	do shell script quoted form of my exePath() & " --terminal > /dev/null 2>&1 &"
-end run
-
-on open theItems
-	repeat with anItem in theItems
-		set p to POSIX path of anItem
-		if p ends with ".annoyed" then
-			set answer to display dialog "This file is encrypted with NC101, would you like to de-encrypt now?" & return & return & (name of (info for anItem)) with title "NC101" buttons {"Not now", "De-encrypt"} default button "De-encrypt" with icon (path to resource "NC101.icns")
-			if button returned of answer is "De-encrypt" then
-				do shell script quoted form of my exePath() & " --terminal " & quoted form of p & " > /dev/null 2>&1 &"
-			end if
-		else
-			do shell script quoted form of my exePath() & " --lock-in-place " & quoted form of p & " > /dev/null 2>&1 &"
-		end if
-	end repeat
-end open
-
-on exePath()
-	return (POSIX path of (path to me)) & "Contents/Resources/NotCryptography"
-end exePath
-'''
-
-
-def build_mac_app(exe: Path) -> Path:
-    """Wrap the binary in NC101.app: icon, double-click to play, owns .annoyed files."""
-    app = ROOT / "dist" / "NC101.app"
-    shutil.rmtree(app, ignore_errors=True)
-    script = ROOT / "build" / "applet.applescript"
-    script.parent.mkdir(parents=True, exist_ok=True)
-    script.write_text(APPLET)
-    subprocess.run(["osacompile", "-o", str(app), str(script)], check=True)
+def finish_mac_app(app: Path) -> Path:
+    """Teach NC101.app about .annoyed files (icon, double-click), then re-sign it."""
     resources = app / "Contents" / "Resources"
-    shutil.copy2(exe, resources / "NotCryptography")
-    # osacompile makes a "droplet" (we handle dropped files) whose icon comes from droplet.icns
-    # and an Assets.car catalog. Replace both with ours so Finder can't fall back to them.
-    for stale in ("applet.icns", "droplet.icns", "Assets.car"):
-        (resources / stale).unlink(missing_ok=True)
-    shutil.copy2(ROOT / "assets" / "icon.icns", resources / "NC101.icns")
     shutil.copy2(ROOT / "assets" / "icon.icns", resources / "annoyed.icns")
     plist_path = app / "Contents" / "Info.plist"
     info = plistlib.loads(plist_path.read_bytes())
-    info.pop("CFBundleIconName", None)  # pointed at the deleted Assets.car
     info.update({
-        "CFBundleIconFile": "NC101",
         "CFBundleIdentifier": "com.nc101.app",
         "CFBundleName": "NC101",
         "CFBundleDisplayName": "NC101",
@@ -141,6 +116,7 @@ def build_mac_app(exe: Path) -> Path:
              "LSHandlerRank": "Alternate", "LSItemContentTypes": ["public.item"]},
         ],
     })
+    info["NSHighResolutionCapable"] = True
     plist_path.write_bytes(plistlib.dumps(info))
     # We changed the bundle, so re-sign it (ad-hoc), or Apple Silicon won't launch it.
     subprocess.run(["codesign", "--force", "--deep", "--sign", "-", str(app)], check=True)

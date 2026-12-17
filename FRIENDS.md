@@ -22,10 +22,9 @@ then double-click it. The first time, macOS will refuse ("Apple could not verify
 Click **Done**, open **System Settings → Privacy & Security**, scroll down, and click
 **Open Anyway** next to NC101. Double-click it again and confirm.
 
-**Linux:** run it from a terminal: `./NotCryptography-Linux-x64`
+**Linux:** double-click `NotCryptography-Linux-x64`, or run `./NotCryptography-Linux-x64`.
 
-It opens in a terminal window. If it says the window is **too smol**, make the window bigger
-(it needs about 100 columns × 45 rows; maximizing usually does it).
+A pastel window opens. Use your mouse.
 
 ## 3. Unlock your file
 
@@ -35,8 +34,8 @@ Easiest: **double-click the `.annoyed` file** (after you've opened NC101 once). 
 Or by hand:
 
 Agree to the terms (you have to scroll all the way down first), wait for the "download",
-then choose **Unlock a file** and drag the `.annoyed` file into the window, or type its path.
-Press Enter.
+then choose **Unlock a file** and drop the `.annoyed` file on the dashed box
+(or click **Choose file…**).
 
 Beat all five games. Lose one and you go back one. The `.annoyed` file turns back into the original.
 

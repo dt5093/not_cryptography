@@ -33,8 +33,7 @@ Or go straight to unlocking:
 .venv/bin/python notcrypto.py "path/to/file.annoyed"
 ```
 
-Make the terminal window at least **100×45** characters, and use a terminal with mouse support
-(macOS Terminal, iTerm2, Windows Terminal, most Linux terminals).
+A window opens (it's drawn with Qt, via PySide6). You'll want a mouse.
 
 ## Is this secure?
 
@@ -53,6 +52,7 @@ The packaged app (`NC101.app` on Mac, the `.exe` on Windows) sets these up the f
 
 - Right-click any file → **Encrypt with NC101** (Mac: under **Quick Actions**) locks it instantly.
 - Double-clicking an `.annoyed` file asks whether to de-encrypt it now, then opens the games.
+- Ctrl+D anywhere in the window opens the secret master key box.
 
 To regenerate the icon: `pip install pillow && python scripts/make_icon.py`.
 
