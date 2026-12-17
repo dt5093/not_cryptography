@@ -25,3 +25,7 @@ GAME_WIDGETS["colorbynumber"] = ColorByNumberWidget
 from notcrypto.ui.games.safecracker import SafeCrackerWidget  # noqa: E402
 
 GAME_WIDGETS["safecracker"] = SafeCrackerWidget
+
+from notcrypto.ui.games.loteria import LoteriaWidget  # noqa: E402
+
+GAME_WIDGETS["loteria"] = LoteriaWidget
