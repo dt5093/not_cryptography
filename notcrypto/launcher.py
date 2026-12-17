@@ -12,13 +12,15 @@ def self_test() -> int:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from notcrypto import audio  # noqa: F401
+    from notcrypto import audio
     from notcrypto.fileformat import lock_file, unlock_file
     from notcrypto.gauntlet import GAME_IDS
     from notcrypto.ui.games import GAME_WIDGETS
     from notcrypto.ui.window import MainWindow
 
     assert set(GAME_WIDGETS) == set(GAME_IDS), "missing games"
+    for track in audio.TRACKS:
+        assert len(audio.load_track(track)) > 0, f"missing music: {track}"
     with tempfile.TemporaryDirectory() as tmp:
         src = Path(tmp) / "test.bin"
         data = os.urandom(4096)

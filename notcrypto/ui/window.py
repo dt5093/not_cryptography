@@ -8,8 +8,9 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut
-from PySide6.QtWidgets import QApplication, QMainWindow, QStackedWidget, QWidget
+from PySide6.QtWidgets import QApplication, QMainWindow, QPushButton, QStackedWidget, QWidget
 
+from notcrypto import audio
 from notcrypto.fileformat import unlock_with_master
 from notcrypto.ui.dialogs import MasterKeyDialog, ask_decrypt
 from notcrypto.ui.gauntlet import GauntletPage
@@ -65,7 +66,39 @@ class MainWindow(QMainWindow):
             shortcut.activated.connect(self.open_master_key)
             self.master_shortcuts.append(shortcut)
 
+        # 🔊 in the top-right corner of every page, and M from anywhere in the window.
+        self.mute_button = QPushButton(objectName="mute", parent=self.stack)
+        self.mute_button.setFocusPolicy(Qt.NoFocus)
+        self.mute_button.setFixedSize(42, 34)
+        self.mute_button.setToolTip("Mute music and sound (M)")
+        self.mute_button.setStyleSheet(
+            "QPushButton#mute { background: rgba(30, 27, 46, 140); border: none;"
+            " border-radius: 10px; padding: 0; font-size: 18px; }"
+            "QPushButton#mute:hover { background: rgba(30, 27, 46, 220); }")
+        self.mute_button.clicked.connect(self.toggle_mute)
+        self.mute_shortcut = QShortcut(QKeySequence(Qt.Key_M), self)
+        self.mute_shortcut.activated.connect(self.toggle_mute)
+        audio.restore_mute()
+        self._show_mute()
+
         self.show_page("terms")
+
+    # Sound ------------------------------------------------------------------
+    def toggle_mute(self) -> None:
+        audio.set_muted(not audio.is_muted())
+        self._show_mute()
+
+    def _show_mute(self) -> None:
+        self.mute_button.setText("🔇" if audio.is_muted() else "🔊")
+        self._place_mute()
+
+    def _place_mute(self) -> None:
+        self.mute_button.move(self.stack.width() - self.mute_button.width() - 6, 6)
+        self.mute_button.raise_()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._place_mute()
 
     # Pages ------------------------------------------------------------------
     def page(self, name: str) -> QWidget:
@@ -73,6 +106,10 @@ class MainWindow(QMainWindow):
 
     def show_page(self, name: str) -> None:
         self.stack.setCurrentWidget(self._pages[name])
+        self._place_mute()
+        if name != "gauntlet":
+            audio.play_music("lobby")
+            audio.set_music_level(1.0)
 
     def _after_terms(self) -> None:
         self.show_page("download")

@@ -40,6 +40,7 @@ def pyinstaller_args(name: str, mac: bool) -> list[str]:
         "--clean",
         "--collect-submodules", "notcrypto",
         "--add-data", f"{ROOT / 'assets' / 'icon.png'}{os.pathsep}assets",
+        "--add-data", f"{ROOT / 'assets' / 'music'}{os.pathsep}assets/music",
     ]
     if mac:
         # One folder inside NC101.app starts much faster than a self-unpacking single file.

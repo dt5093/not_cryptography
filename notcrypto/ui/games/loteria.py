@@ -223,6 +223,7 @@ class NeighborPanel(QWidget):
 
 class LoteriaWidget(GameWidget):
     TITLE = "Lotería"
+    MUSIC = "loteria"
     INSTRUCTIONS = ("Click each called card on your tabla before the next one is called, or "
                     "you lose. Get a row, a column or the four corners, then shout ¡Lotería! "
                     "If a neighbor beats you, a new round is dealt.")

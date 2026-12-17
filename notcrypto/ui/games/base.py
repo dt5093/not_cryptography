@@ -6,6 +6,8 @@ from __future__ import annotations
 from PySide6.QtCore import QElapsedTimer, Qt, QTimer, Signal
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
+from notcrypto import audio
+
 TICK_MS = 100
 
 
@@ -22,6 +24,8 @@ class GameWidget(QWidget):
     TITLE: str = ""
     INSTRUCTIONS: str = ""
     TIME_LIMIT: float | None = None
+    MUSIC: str = "games"        # which track plays during this game (see notcrypto.audio)
+    MUSIC_LEVEL: float = 1.0    # 0 pauses it, e.g. when you need to hear the game
 
     def __init__(self, progress_label: str = "", parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -39,6 +43,8 @@ class GameWidget(QWidget):
                                    alignment=Qt.AlignCenter, wordWrap=True)
         outer.addWidget(self.instructions)
         self.instructions.setVisible(bool(self.INSTRUCTIONS))
+        for label in (self.header, self.instructions):  # room for the 🔊 button, both sides
+            label.setContentsMargins(56, 0, 56, 0)
         self.body = QVBoxLayout()
         self.body.setContentsMargins(24, 8, 24, 24)
         outer.addLayout(self.body, 1)
@@ -51,6 +57,11 @@ class GameWidget(QWidget):
         self._timer = QTimer(self, interval=TICK_MS)
         self._timer.timeout.connect(self._on_timer)
         self._timer.start()
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        audio.play_music(self.MUSIC)
+        audio.set_music_level(self.MUSIC_LEVEL)
 
     def build(self, body: QVBoxLayout) -> None:
         """Subclasses add their widgets to `body`."""

@@ -1,11 +1,107 @@
-"""Best-effort beeps. If anything at all goes wrong, the piano just goes quiet."""
+"""NC101's sound: one mixer stream that plays looping music and sound effects together.
+
+Best effort, always: if there's no sound device (or no PortAudio), everything just goes
+quiet and nothing raises. With NOTCRYPTO_SILENT=1 (tests) no stream is ever opened, but
+the mixer still keeps track of what would be playing.
+"""
 
 from __future__ import annotations
 
+import json
 import os
+import sys
+import threading
+import wave
+from pathlib import Path
 
-SAMPLE_RATE = 44_100
+import numpy as np
+
+SAMPLE_RATE = 22_050
+MUSIC_RMS = 0.07     # every track is scaled to about this loudness, under the effects
+FADE_SECONDS = 0.25  # level changes and track switches fade over this long
+EFFECT_GAIN = 0.3
+
+TRACKS = {
+    "lobby": "bossa-nova.wav",         # Bossa Nova by Joth (CC0): menus and Please Wait
+    "games": "flowerbed-fields.wav",   # Flowerbed Fields by Zane Little Music (CC0)
+    "loteria": "loteria.wav",          # NC101's own mariachi loop (scripts/make_music.py)
+}
+
+
+class Mixer:
+    """Pure mixing logic. The sound card's callback calls render(); tests call it directly."""
+
+    def __init__(self, sample_rate: int = SAMPLE_RATE) -> None:
+        self.sr = sample_rate
+        self.track: str | None = None
+        self._music: np.ndarray | None = None
+        self.position = 0
+        self._gain = 0.0          # where the music's volume is now
+        self.level = 1.0          # where it's heading
+        self._old: list | None = None  # [samples, position, gain] of a track fading out
+        self._effects: list[list] = []  # [samples, position]
+        self.muted = False
+        self._lock = threading.Lock()
+
+    def set_track(self, name: str, samples: np.ndarray) -> None:
+        with self._lock:
+            if name == self.track:
+                return
+            if self._music is not None:
+                self._old = [self._music, self.position, self._gain]
+            self.track, self._music, self.position, self._gain = name, samples, 0, 0.0
+
+    def set_level(self, level: float) -> None:
+        with self._lock:
+            self.level = float(level)
+
+    def add_effect(self, samples: np.ndarray) -> None:
+        with self._lock:
+            self._effects.append([samples, 0])
+
+    def _step(self, start: float, target: float, n: int) -> tuple[np.ndarray, float]:
+        """Per-sample gains moving from start toward target at one full swing per fade."""
+        rate = 1.0 / (FADE_SECONDS * self.sr)
+        moved = np.minimum(np.arange(1, n + 1) * rate, abs(target - start))
+        gains = (start + np.sign(target - start) * moved).astype(np.float32)
+        return gains, float(gains[-1]) if n else start
+
+    @staticmethod
+    def _loop(samples: np.ndarray, pos: int, n: int) -> tuple[np.ndarray, int]:
+        idx = (pos + np.arange(n)) % len(samples)
+        return samples[idx], (pos + n) % len(samples)
+
+    def render(self, n: int) -> np.ndarray:
+        out = np.zeros(n, dtype=np.float32)
+        with self._lock:
+            if self._music is not None:
+                seg, self.position = self._loop(self._music, self.position, n)
+                gains, self._gain = self._step(self._gain, self.level, n)
+                out += seg * gains
+            if self._old is not None:
+                samples, pos, gain = self._old
+                seg, pos = self._loop(samples, pos, n)
+                gains, gain = self._step(gain, 0.0, n)
+                out += seg * gains
+                self._old = None if gain <= 0 else [samples, pos, gain]
+            still = []
+            for eff in self._effects:
+                samples, pos = eff
+                chunk = samples[pos:pos + n]
+                out[:len(chunk)] += chunk
+                eff[1] = pos + len(chunk)
+                if eff[1] < len(samples):
+                    still.append(eff)
+            self._effects = still
+            if self.muted:
+                out[:] = 0
+        return np.clip(out, -1.0, 1.0)
+
+
+_mixer = Mixer()
+_stream = None
 _disabled = False
+_cache: dict[str, np.ndarray] = {}
 
 
 def _load_backend():
@@ -14,21 +110,114 @@ def _load_backend():
     return sounddevice
 
 
-def play_tone(freq: float, duration: float = 0.3) -> None:
-    global _disabled
-    if _disabled or os.environ.get("NOTCRYPTO_SILENT") == "1":
-        return
-    try:
-        import numpy as np
+def _silent() -> bool:
+    return _disabled or os.environ.get("NOTCRYPTO_SILENT") == "1"
 
+
+def _ensure_stream() -> bool:
+    """Open the one output stream the first time anything plays."""
+    global _stream, _disabled
+    if _silent():
+        return False
+    if _stream is not None:
+        return True
+    try:
         backend = _load_backend()
-        t = np.arange(int(SAMPLE_RATE * duration)) / SAMPLE_RATE
-        wave = 0.3 * np.sin(2 * np.pi * freq * t)
-        fade = min(len(wave) // 4, int(SAMPLE_RATE * 0.02))
-        if fade:
-            ramp = np.linspace(0.0, 1.0, fade)
-            wave[:fade] *= ramp
-            wave[-fade:] *= ramp[::-1]
-        backend.play(wave.astype(np.float32), SAMPLE_RATE)
+
+        def callback(outdata, frames, _time, _status):
+            outdata[:, 0] = _mixer.render(frames)
+
+        _stream = backend.OutputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32",
+                                       callback=callback)
+        _stream.start()
+        return True
     except Exception:
         _disabled = True
+        _stream = None
+        return False
+
+
+def music_dir() -> Path:
+    """assets/music, from the source tree or from inside a packaged build."""
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
+    return base / "assets" / "music"
+
+
+def load_track(name: str) -> np.ndarray:
+    if name not in _cache:
+        with wave.open(str(music_dir() / TRACKS[name])) as w:
+            raw = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2")
+        samples = raw.astype(np.float32) / 32768
+        rms = float(np.sqrt(np.mean(samples ** 2))) or 1.0
+        _cache[name] = samples * (MUSIC_RMS / rms)
+    return _cache[name]
+
+
+# What the rest of the app calls -------------------------------------------------
+
+def play_tone(freq: float, duration: float = 0.3) -> None:
+    t = np.arange(int(SAMPLE_RATE * duration)) / SAMPLE_RATE
+    wave_ = (EFFECT_GAIN * np.sin(2 * np.pi * freq * t)).astype(np.float32)
+    fade = min(len(wave_) // 4, int(SAMPLE_RATE * 0.02))
+    if fade:
+        ramp = np.linspace(0.0, 1.0, fade, dtype=np.float32)
+        wave_[:fade] *= ramp
+        wave_[-fade:] *= ramp[::-1]
+    if _ensure_stream():
+        _mixer.add_effect(wave_)
+
+
+def play_music(name: str) -> None:
+    try:
+        _mixer.set_track(name, load_track(name))
+    except (OSError, KeyError, wave.Error):
+        return
+    _ensure_stream()
+
+
+def set_music_level(level: float) -> None:
+    _mixer.set_level(level)
+
+
+def current_track() -> str | None:
+    return _mixer.track
+
+
+def music_level() -> float:
+    return _mixer.level
+
+
+# Mute, remembered in the same config.json as the master key -------------------------
+
+def _config_file() -> Path:
+    from notcrypto.masterkey import config_dir  # noqa: PLC0415
+
+    return config_dir() / "config.json"
+
+
+def _read_config() -> dict:
+    try:
+        data = json.loads(_config_file().read_text())
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def is_muted() -> bool:
+    return _mixer.muted
+
+
+def restore_mute() -> None:
+    _mixer.muted = bool(_read_config().get("muted", False))
+
+
+def set_muted(muted: bool) -> None:
+    _mixer.muted = muted
+    config = _read_config()
+    config["muted"] = muted
+    try:
+        path = _config_file()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(config))
+    except OSError:
+        pass

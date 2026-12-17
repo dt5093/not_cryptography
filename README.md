@@ -78,6 +78,18 @@ Friends don't need Python. Each build is a single double-clickable app, zipped t
 
 Send your friend the zip for their computer plus the `.annoyed` file.
 
+## Music
+
+Press **M** (or the 🔊 button in the corner) to mute; NC101 remembers.
+
+- Menus and Please Wait: [Bossa Nova](https://opengameart.org/content/bossa-nova) by Joth (CC0)
+- The games: [Flowerbed Fields [Loop]](https://opengameart.org/content/flowerbed-fields-loop)
+  by Zane Little Music (CC0)
+- Lotería: an original mariachi loop, composed in code by `scripts/make_music.py`
+
+Both CC0 tracks are converted to mono 22 kHz WAV in `assets/music/`. Credit isn't required for
+CC0, but they earned it.
+
 ## License
 
 MIT — see [LICENSE](LICENSE). Do whatever you like with it; just keep the notice.

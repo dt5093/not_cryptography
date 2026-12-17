@@ -98,6 +98,19 @@ sends you back one game**, or to the first game's restart if you're on game one.
    shouts in 1 s). A neighbor winning just deals a new round. A sharp player wins about
    1 round in 5, so a game is about 5 minutes.
 
+## Music
+
+- Menus, the lobby between games and Please Wait play hold music (Bossa Nova by Joth, CC0).
+- Safe Cracker, Color by Number and Minesweeper play a chiptune loop (Flowerbed Fields by Zane
+  Little Music, CC0). Safe Cracker turns it down to 15% so the click comes through; the piano
+  pauses it so you can hear the notes.
+- Lotería plays an original mariachi loop: two trumpets in thirds, violin, guitarrón and vihuela,
+  rendered by `scripts/make_music.py` (16 bars of 6/8, a 16-second seamless loop).
+- One sound stream mixes music and effects (`notcrypto/audio.py`), so a note never cuts the music
+  off. Track switches crossfade and volume changes fade over a quarter second.
+- 🔊 in the top-right corner, or M anywhere, mutes everything; saved in `config.json`.
+- No sound device means silence, never an error.
+
 ## Scrambler: byte-level Enigma
 A real Enigma design, widened from 26 letters to all 256 byte values:
 - A **plugboard** that swaps pairs of byte values.

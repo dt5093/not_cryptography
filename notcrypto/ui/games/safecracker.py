@@ -126,6 +126,7 @@ class SafeCrackerWidget(GameWidget):
                     "notch. A click and a wobble mean you're on it: reverse to lock it in. "
                     "Go one past and you start over. 90 seconds.")
     TIME_LIMIT = 90
+    MUSIC_LEVEL = 0.15  # quiet, so you can hear the click
 
     def __init__(self, progress_label: str = "", rng: random.Random | None = None,
                  parent: QWidget | None = None) -> None:

@@ -8,6 +8,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QLabel, QPushButton, QStackedWidget, QVBoxLayout, QWidget
 
+from notcrypto import audio
 from notcrypto.fileformat import CorruptFileError, unlock_file
 from notcrypto.gauntlet import Gauntlet, new_gauntlet
 from notcrypto.ui import games
@@ -106,6 +107,8 @@ class GauntletPage(QWidget):
     def _drop_game(self) -> None:
         game, self.current_game = self.current_game, None
         self.inner.setCurrentWidget(self.lobby)
+        audio.play_music("lobby")
+        audio.set_music_level(1.0)
         if game is not None:
             game.paused = True
             self.inner.removeWidget(game)

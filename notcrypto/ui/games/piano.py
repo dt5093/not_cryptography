@@ -105,6 +105,7 @@ class PianoWidget(GameWidget):
     INSTRUCTIONS = ("Play the mystery melody: click the keys or type their letters. "
                     "One wrong note and it's from the top.")
     TIME_LIMIT = None
+    MUSIC_LEVEL = 0.0  # music pauses: you need to hear the notes
 
     def __init__(self, progress_label: str = "", melody: Melody | None = None,
                  rng: random.Random | None = None, boot_seconds: float = 2.0,

@@ -97,6 +97,7 @@ class NeedleTrack(QWidget):
 
 class PleaseWaitWidget(GameWidget):
     TITLE = "Please Wait"
+    MUSIC = "lobby"  # a hold queue gets hold music
     INSTRUCTIONS = ("Please wait while we decrypt. Or grab the needle and drag it to FINISH. "
                     "Slowly. It's heavy, and it slips if you rush or let go.")
     TIME_LIMIT = None
