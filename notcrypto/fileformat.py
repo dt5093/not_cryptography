@@ -1,6 +1,8 @@
 """The .annoyed file format.
 
-v2 (written now): MAGIC, a 4-byte header length, the JSON header scrambled with a built-in
+v3 (written now): MAGIC, a short plain-text note saying where to get NC101, NOTE_END, then
+the same body as v2.
+v2 (still read): MAGIC_V2, a 4-byte header length, the JSON header scrambled with a built-in
 Enigma setting (so a text editor shows no file name or key), then the scrambled file.
 v1 (still read): MAGIC_V1, one plain JSON header line, then the scrambled file.
 
@@ -19,7 +21,13 @@ from notcrypto.enigma import EnigmaSettings, random_settings, scramble
 from notcrypto.recents import mark_recent
 
 MAGIC_V1 = b"NOTCRYPTO1\n"
-MAGIC = b"NOTCRYPTO2\n"
+MAGIC_V2 = b"NOTCRYPTO2\n"
+MAGIC = b"NOTCRYPTO3\n"
+NOTE = (b"This file is locked with NC101 (Not-Cryptography 101).\n"
+        b"To open it, download NC101 for your computer from:\n"
+        b"https://github.com/dt5093/not_cryptography/releases/latest\n"
+        b"Open NC101 once, then double-click this file. Then win five games. Good luck.\n")
+NOTE_END = b"\n---\n"
 HEADER_LEN_BYTES = 4
 HEADER_SETTINGS = random_settings(random.Random(1937))
 EXTENSION = ".annoyed"
@@ -74,7 +82,7 @@ def lock_file(src: Path, rng: random.Random | None = None,
         header["master"] = master
     dest = unique_path(src.with_name(src.name + EXTENSION), tag="locked")
     hidden = scramble(json.dumps(header).encode(), HEADER_SETTINGS)
-    dest.write_bytes(MAGIC + len(hidden).to_bytes(HEADER_LEN_BYTES, "big") + hidden
+    dest.write_bytes(MAGIC + NOTE + NOTE_END + len(hidden).to_bytes(HEADER_LEN_BYTES, "big") + hidden
                      + scramble(data, settings))
     return dest, settings
 
@@ -102,19 +110,29 @@ def read_annoyed(path: Path) -> LockedFile:
 def _split(raw: bytes) -> tuple[bytes, bytes]:
     """(header JSON bytes, scrambled payload) from either file version."""
     if raw.startswith(MAGIC):
-        start = len(MAGIC) + HEADER_LEN_BYTES
-        if len(raw) < start:
+        end = raw.find(NOTE_END, len(MAGIC))
+        if end == -1:
             raise CorruptFileError("The file's header is damaged.")
-        n = int.from_bytes(raw[len(MAGIC):start], "big")
-        if len(raw) < start + n:
-            raise CorruptFileError("The file's header is damaged.")
-        return scramble(raw[start:start + n], HEADER_SETTINGS), raw[start + n:]
+        return _split_hidden(raw, end + len(NOTE_END))
+    if raw.startswith(MAGIC_V2):
+        return _split_hidden(raw, len(MAGIC_V2))
     if raw.startswith(MAGIC_V1):
         newline = raw.find(b"\n", len(MAGIC_V1))
         if newline == -1:
             raise CorruptFileError("The file's header is damaged.")
         return raw[len(MAGIC_V1):newline], raw[newline + 1:]
     raise CorruptFileError("That isn't an .annoyed file.")
+
+
+def _split_hidden(raw: bytes, at: int) -> tuple[bytes, bytes]:
+    """A 4-byte length, then the scrambled header, then the payload, starting at `at`."""
+    start = at + HEADER_LEN_BYTES
+    if len(raw) < start:
+        raise CorruptFileError("The file's header is damaged.")
+    n = int.from_bytes(raw[at:start], "big")
+    if len(raw) < start + n:
+        raise CorruptFileError("The file's header is damaged.")
+    return scramble(raw[start:start + n], HEADER_SETTINGS), raw[start + n:]
 
 
 def unlock_file(path: Path, remove_locked: bool = False) -> Path:

@@ -8,6 +8,7 @@ import pytest
 from notcrypto.enigma import random_settings, scramble
 from notcrypto.fileformat import (
     MAGIC_V1,
+    MAGIC_V2,
     CorruptFileError,
     lock_file,
     read_annoyed,
@@ -148,7 +149,7 @@ def test_header_is_hidden(tmp_path):
     src.write_bytes(b"plans")
     locked, settings = lock_file(src, random.Random(3))
     raw = locked.read_bytes()
-    assert raw.startswith(b"NOTCRYPTO2\n")
+    assert raw.startswith(b"NOTCRYPTO3\n")
     for leak in (b"Secret", b"plans.pdf", b"rotors", b"plugboard", b"sha256", b"name",
                  json.dumps(settings.to_dict()).encode()[:20]):
         assert leak not in raw
@@ -173,3 +174,26 @@ def test_v2_header_cut_short_raises(tmp_path):
     p.write_bytes(locked.read_bytes()[:20])
     with pytest.raises(CorruptFileError):
         read_annoyed(p)
+
+
+def test_note_tells_people_where_to_get_nc101(tmp_path):
+    src = tmp_path / "a.txt"
+    src.write_bytes(bytes(range(256)) * 40)
+    locked, _ = lock_file(src, random.Random(2))
+    top = locked.read_bytes()[:600]
+    note = top.split(b"\n---\n")[0].decode("ascii")
+    assert "https://github.com/dt5093/not_cryptography/releases/latest" in note
+    assert "NC101" in note and "double-click" in note
+
+
+def test_v2_files_from_2_0_2_still_unlock(tmp_path):
+    from notcrypto.fileformat import HEADER_SETTINGS
+    data = b"made by NC101 v2.0.2"
+    s = random_settings(random.Random(6))
+    header = {"name": "mid.txt", "settings": s.to_dict(),
+              "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
+    hidden = scramble(json.dumps(header).encode(), HEADER_SETTINGS)
+    p = tmp_path / "mid.txt.annoyed"
+    p.write_bytes(MAGIC_V2 + len(hidden).to_bytes(4, "big") + hidden + scramble(data, s))
+    out = unlock_file(p)
+    assert out.name == "mid.txt" and out.read_bytes() == data

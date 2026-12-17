@@ -103,8 +103,10 @@ A header (the original filename, the machine settings, and the original's SHA-25
 the Enigma-scrambled bytes. Unlock checks the hash before writing anything.
 
 - v1 (`NOTCRYPTO1`): the header is one plain JSON line. Still readable.
-- v2 (`NOTCRYPTO2`, written since v2.0.2): a 4-byte header length, then the header
-  scrambled with a fixed Enigma setting built into the app, so peeking shows no name or key.
+- v2 (`NOTCRYPTO2`, v2.0.2): a 4-byte header length, then the header scrambled with a
+  fixed Enigma setting built into the app, so peeking shows no name or key. Still readable.
+- v3 (`NOTCRYPTO3`, written since v2.0.3): a short plain-text note saying where to download
+  NC101, a `---` line, then the same body as v2.
 
 ## Terminal size
 The 31×31 minesweeper board needs about 100×45 characters. If the window is
