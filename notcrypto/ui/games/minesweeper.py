@@ -126,6 +126,6 @@ class MinesweeperWidget(GameWidget):
             self.win()
         elif result == "boom":
             if self.boom_delay > 0:
-                QTimer.singleShot(int(self.boom_delay * 1000), self.lose)
+                QTimer.singleShot(int(self.boom_delay * 1000), self, self.lose)
             else:
                 self.lose()

@@ -9,3 +9,7 @@ GAME_WIDGETS: dict[str, type[GameWidget]] = {}
 from notcrypto.ui.games.minesweeper import MinesweeperWidget  # noqa: E402
 
 GAME_WIDGETS["minesweeper"] = MinesweeperWidget
+
+from notcrypto.ui.games.piano import PianoWidget  # noqa: E402
+
+GAME_WIDGETS["piano"] = PianoWidget
