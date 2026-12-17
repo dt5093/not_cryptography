@@ -21,3 +21,7 @@ GAME_WIDGETS["pleasewait"] = PleaseWaitWidget
 from notcrypto.ui.games.runaway import RunawayWidget  # noqa: E402
 
 GAME_WIDGETS["runaway"] = RunawayWidget
+
+from notcrypto.ui.games.colorbynumber import ColorByNumberWidget  # noqa: E402
+
+GAME_WIDGETS["colorbynumber"] = ColorByNumberWidget
