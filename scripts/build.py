@@ -85,7 +85,7 @@ on open theItems
 	repeat with anItem in theItems
 		set p to POSIX path of anItem
 		if p ends with ".annoyed" then
-			set answer to display dialog "This file is encrypted with NC101, would you like to de-encrypt now?" & return & return & (name of (info for anItem)) with title "NC101" buttons {"Not now", "De-encrypt"} default button "De-encrypt" with icon (path to resource "applet.icns")
+			set answer to display dialog "This file is encrypted with NC101, would you like to de-encrypt now?" & return & return & (name of (info for anItem)) with title "NC101" buttons {"Not now", "De-encrypt"} default button "De-encrypt" with icon (path to resource "NC101.icns")
 			if button returned of answer is "De-encrypt" then
 				do shell script quoted form of my exePath() & " --terminal " & quoted form of p & " > /dev/null 2>&1 &"
 			end if
@@ -111,11 +111,17 @@ def build_mac_app(exe: Path) -> Path:
     subprocess.run(["osacompile", "-o", str(app), str(script)], check=True)
     resources = app / "Contents" / "Resources"
     shutil.copy2(exe, resources / "NotCryptography")
-    shutil.copy2(ROOT / "assets" / "icon.icns", resources / "applet.icns")
+    # osacompile makes a "droplet" (we handle dropped files) whose icon comes from droplet.icns
+    # and an Assets.car catalog. Replace both with ours so Finder can't fall back to them.
+    for stale in ("applet.icns", "droplet.icns", "Assets.car"):
+        (resources / stale).unlink(missing_ok=True)
+    shutil.copy2(ROOT / "assets" / "icon.icns", resources / "NC101.icns")
     shutil.copy2(ROOT / "assets" / "icon.icns", resources / "annoyed.icns")
     plist_path = app / "Contents" / "Info.plist"
     info = plistlib.loads(plist_path.read_bytes())
+    info.pop("CFBundleIconName", None)  # pointed at the deleted Assets.car
     info.update({
+        "CFBundleIconFile": "NC101",
         "CFBundleIdentifier": "com.nc101.app",
         "CFBundleName": "NC101",
         "CFBundleDisplayName": "NC101",
