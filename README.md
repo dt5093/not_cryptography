@@ -74,3 +74,7 @@ Friends don't need Python. Each build is a single double-clickable app, zipped t
   a Release with all three zips attached).
 
 Send your friend the zip for their computer plus the `.annoyed` file.
+
+## License
+
+MIT — see [LICENSE](LICENSE). Do whatever you like with it; just keep the notice.
