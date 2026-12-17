@@ -62,8 +62,10 @@ class MasterKeyDialog(QDialog):
 
     chosen = Signal(str, Path, str)
 
-    def __init__(self, parent: QWidget | None, path: Path | None, in_games: bool) -> None:
+    def __init__(self, parent: QWidget | None, path: Path | None, in_games: bool,
+                 can_skip: bool | None = None) -> None:
         super().__init__(parent)
+        self.can_skip = in_games if can_skip is None else can_skip
         self.setWindowTitle(TITLE)
         self.setModal(True)
         self.setMinimumWidth(520)
@@ -159,7 +161,7 @@ class MasterKeyDialog(QDialog):
         if not self.isVisible():
             return
         self.show_message("Key accepted.")
-        self.choice_dialog = MasterChoiceDialog(self, can_skip=self.in_games)
+        self.choice_dialog = MasterChoiceDialog(self, can_skip=self.can_skip)
         self.choice_dialog.picked.connect(lambda choice: self.chosen.emit(choice, target, key))
         self.choice_dialog.open()
 

@@ -173,3 +173,41 @@ def test_clock_paused_while_dialog_open(qtbot, monkeypatch, tmp_path):
     dialog(w).reject()
     qtbot.wait(200)
     assert g.failures == 0 and not g.current_game.paused
+
+
+def start_run_in_lobby(qtbot, w, path):
+    get_to_home(qtbot, w)
+    g = w.page("gauntlet")
+    g.delay_ms = 300
+    w.open_locked_file(path, ask=False)
+    qtbot.waitUntil(lambda: g.running, timeout=5000)
+    assert g.current_game is None
+    return g
+
+
+def test_next_game_waits_while_dialog_open_between_games(qtbot, monkeypatch, tmp_path):
+    stub_games(monkeypatch, [None, None])
+    w = make_window(qtbot)
+    g = start_run_in_lobby(qtbot, w, locked_with_master(tmp_path))
+    w.open_master_key()
+    assert dialog(w).in_games and dialog(w).path == g.path
+    qtbot.wait(700)
+    assert g.current_game is None
+    dialog(w).reject()
+    qtbot.waitUntil(lambda: g.current_game is not None, timeout=5000)
+    assert not g.current_game.paused
+
+
+def test_force_between_games_ends_the_run(qtbot, monkeypatch, tmp_path):
+    stub_games(monkeypatch, [None, None])
+    path = locked_with_master(tmp_path)
+    w = make_window(qtbot)
+    g = start_run_in_lobby(qtbot, w, path)
+    w.open_master_key()
+    choice = enter_key_and_wait_for_choice(qtbot, w)
+    assert not find(choice, QPushButton, "mk-skip").isEnabled()
+    qtbot.mouseClick(find(choice, QPushButton, "mk-force"), Qt.LeftButton)
+    qtbot.waitUntil(lambda: "FORCE DE-ENCRYPTED" in
+                    g.findChild(QLabel, "g-message").text(), timeout=10000)
+    qtbot.wait(500)
+    assert g.current_game is None and not g.running

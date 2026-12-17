@@ -104,3 +104,31 @@ def test_title_and_icon(qtbot):
     w = make_window(qtbot)
     assert w.windowTitle() == "NC101"
     assert not w.windowIcon().isNull()
+
+
+def _broken_annoyed(tmp_path) -> Path:
+    bad = tmp_path / "broken.txt.annoyed"
+    bad.write_bytes(b"this was never an NC101 file")
+    return bad
+
+
+def test_broken_start_path_is_rejected_before_the_games(qtbot, monkeypatch, tmp_path):
+    stub_games(monkeypatch, [None])
+    w = make_window(qtbot, start_path=_broken_annoyed(tmp_path))
+    agree(qtbot, w)
+    unlock = w.page("unlock")
+    qtbot.waitUntil(lambda: w.stack.currentWidget() is unlock and
+                    "Checking" not in unlock.message.text(), timeout=5000)
+    assert not w.page("gauntlet").running
+    assert unlock.message.text()
+
+
+def test_broken_double_clicked_file_is_rejected_before_the_games(qtbot, monkeypatch, tmp_path):
+    stub_games(monkeypatch, [None])
+    w = make_window(qtbot)
+    get_to_home(qtbot, w)
+    w.open_locked_file(_broken_annoyed(tmp_path), ask=False)
+    unlock = w.page("unlock")
+    qtbot.waitUntil(lambda: w.stack.currentWidget() is unlock and
+                    "Checking" not in unlock.message.text(), timeout=5000)
+    assert not w.page("gauntlet").running

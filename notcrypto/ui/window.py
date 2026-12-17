@@ -82,7 +82,7 @@ class MainWindow(QMainWindow):
         self.ready = True
         path, self.pending_path = self.pending_path, None
         if path is not None:
-            self._start_gauntlet(path)
+            self._check_then_start(path)
         else:
             self.show_page("home")
 
@@ -90,6 +90,11 @@ class MainWindow(QMainWindow):
     def _start_gauntlet(self, path: Path) -> None:
         self.show_page("gauntlet")
         self.page("gauntlet").start(path)
+
+    def _check_then_start(self, path: Path) -> None:
+        """Read the file's header first, so a broken file fails now, not after five games."""
+        self.show_page("unlock")
+        self.page("unlock").choose(path)
 
     def open_locked_file(self, path: Path, ask: bool) -> None:
         """A .annoyed file was double-clicked (or dropped on the app icon)."""
@@ -102,7 +107,7 @@ class MainWindow(QMainWindow):
         if ask and not ask_decrypt(self, path.name):
             return
         if self.ready:
-            self._start_gauntlet(path)
+            self._check_then_start(path)
         else:
             self.pending_path = path
 
@@ -118,9 +123,11 @@ class MainWindow(QMainWindow):
             return
         gauntlet = self.page("gauntlet")
         game = self.current_game()
-        in_games = game is not None
-        dialog = MasterKeyDialog(self, gauntlet.path if in_games else None, in_games)
+        in_games = gauntlet.running and not gauntlet.forced
+        dialog = MasterKeyDialog(self, gauntlet.path if in_games else None, in_games,
+                                 can_skip=game is not None)
         self.master_dialog = dialog
+        gauntlet.hold()
         if game is not None:
             game.paused = True
         dialog.finished.connect(lambda _r: self._dialog_closed(game))
@@ -129,8 +136,10 @@ class MainWindow(QMainWindow):
         dialog.open()
 
     def _dialog_closed(self, game) -> None:
-        if game is not None and game is self.page("gauntlet").current_game:
+        gauntlet = self.page("gauntlet")
+        if game is not None and game is gauntlet.current_game:
             game.paused = False
+        gauntlet.release()
 
     def _master_chosen(self, dialog: MasterKeyDialog, game, choice: str, path: Path,
                        key: str) -> None:
@@ -143,7 +152,7 @@ class MainWindow(QMainWindow):
         dialog.show_message("Force de-encrypting…")
 
         def done(out: Path) -> None:
-            if game is not None and gauntlet.running and gauntlet.path == path:
+            if gauntlet.running and not gauntlet.forced and gauntlet.path == path:
                 dialog.accept()
                 gauntlet.force_finish(out)
             else:

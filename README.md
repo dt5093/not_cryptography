@@ -78,3 +78,6 @@ Send your friend the zip for their computer plus the `.annoyed` file.
 ## License
 
 MIT — see [LICENSE](LICENSE). Do whatever you like with it; just keep the notice.
+
+The window is drawn with [Qt for Python (PySide6)](https://doc.qt.io/qtforpython/), used under the
+LGPL-3.0; it ships as separate, replaceable libraries inside the app.

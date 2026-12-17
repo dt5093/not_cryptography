@@ -23,6 +23,8 @@ Click **Done**, open **System Settings → Privacy & Security**, scroll down, an
 **Open Anyway** next to NC101. Double-click it again and confirm.
 
 **Linux:** double-click `NotCryptography-Linux-x64`, or run `./NotCryptography-Linux-x64`.
+If nothing opens (or it complains about the "xcb" plugin), install one small library first:
+`sudo apt install libxcb-cursor0` (Ubuntu/Debian) or `sudo dnf install xcb-util-cursor` (Fedora).
 
 A pastel window opens. Use your mouse.
 

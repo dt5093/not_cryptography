@@ -31,6 +31,8 @@ class GauntletPage(QWidget):
         self.forced = False
         self.current_game: GameWidget | None = None
         self._run_id = 0
+        self._held = False
+        self._start_waiting = False
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -71,6 +73,7 @@ class GauntletPage(QWidget):
         self.gauntlet = new_gauntlet(self.rng)
         self.failures = 0
         self.running, self.forced = True, False
+        self._start_waiting = False
         self._drop_game()
         self.home_button.hide()
         self._announce("Get ready…")
@@ -88,6 +91,9 @@ class GauntletPage(QWidget):
 
     def _start_next(self) -> None:
         if not self.running or self.forced:
+            return
+        if self._held:
+            self._start_waiting = True
             return
         n, total = self.gauntlet.progress
         game = games.GAME_WIDGETS[self.gauntlet.current](progress_label=f"Game {n}/{total}")
@@ -137,6 +143,16 @@ class GauntletPage(QWidget):
         self.home_button.show()
 
     # Master key -------------------------------------------------------------
+    def hold(self) -> None:
+        """Don't start the next game until release() (the master key box is open)."""
+        self._held = True
+
+    def release(self) -> None:
+        self._held = False
+        if self._start_waiting:
+            self._start_waiting = False
+            self._start_next()
+
     def skip_level(self) -> None:
         if self.current_game is not None and not self.forced:
             self.current_game.paused = False
