@@ -6,7 +6,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QObject
+from PySide6.QtCore import QEvent, QObject, QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
@@ -19,6 +19,10 @@ from notcrypto.ui import dialogs
 from notcrypto.ui import window as window_mod
 from notcrypto.ui.theme import apply_theme, icon_path
 
+# On a Mac, files from Open With / the Dock icon arrive just after launch. Wait this long
+# before deciding whether NC101 was only opened to lock files (then: lock, quit, no window).
+LAUNCH_GRACE_MS = 400
+
 
 class FileOpenRouter(QObject):
     """macOS hands files to a running app as FileOpen events (double-click, drop on the icon).
@@ -28,6 +32,7 @@ class FileOpenRouter(QObject):
         super().__init__()
         self.window = None
         self.pending_files: list[Path] = []
+        self.locked_any = False
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         if event.type() == QEvent.FileOpen:
@@ -37,6 +42,7 @@ class FileOpenRouter(QObject):
 
     def handle_file_open(self, path: Path) -> None:
         if path.suffix != EXTENSION:
+            self.locked_any = True
             lock_files([path])
         elif self.window is None:
             self.pending_files.append(path)
@@ -110,7 +116,20 @@ def main(argv: list[str] | None = None) -> int:
             return 0
     elif args.file:
         start = clean_path(args.file)
-    window = window_mod.MainWindow(start_path=start)
-    router.attach(window)
-    window.show()
+
+    def show_window() -> None:
+        window = window_mod.MainWindow(start_path=start)
+        router.attach(window)
+        window.show()
+
+    def after_grace() -> None:
+        if router.locked_any and not router.pending_files:
+            app.quit()  # only opened to lock files: done, no T&C
+        else:
+            show_window()
+
+    if sys.platform == "darwin" and start is None:
+        QTimer.singleShot(LAUNCH_GRACE_MS, after_grace)
+    else:
+        show_window()
     return run_event_loop(app)

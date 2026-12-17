@@ -27,14 +27,27 @@ class FakeWindow:
         self.opened.append((path, ask))
 
 
-def patch_launch(monkeypatch, answer=True):
+def patch_launch(monkeypatch, answer=True, file_opens=()):
+    """Fake the event loop: deliver macOS FileOpen events, then let timers run briefly."""
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
     FakeWindow.instances = []
     asked = []
     monkeypatch.setattr(app_mod.dialogs, "ask_decrypt",
                         lambda parent, name: asked.append(name) or answer)
     monkeypatch.setattr(app_mod.window_mod, "MainWindow", FakeWindow)
-    monkeypatch.setattr(app_mod, "run_event_loop", lambda app: 0)
     monkeypatch.setattr(app_mod.integration, "ensure_installed", lambda: None)
+    monkeypatch.setattr(app_mod.desktop, "notify", lambda *a, **k: None)
+    monkeypatch.setattr(app_mod, "LAUNCH_GRACE_MS", 20)
+
+    def fake_loop(app):
+        for path in file_opens:
+            QApplication.sendEvent(app, QFileOpenEvent(str(path)))
+        QTest.qWait(150)
+        return 0
+
+    monkeypatch.setattr(app_mod, "run_event_loop", fake_loop)
     return asked
 
 
@@ -117,3 +130,25 @@ def test_no_textual_left():
     code = "import sys, notcrypto.app; print('textual' in sys.modules)"
     out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True)
     assert out.stdout.strip() == "False", out.stderr
+
+
+def test_cold_open_with_plain_file_locks_without_a_window(qapp, monkeypatch, tmp_path):
+    """Open With NC101 / drop on the icon: lock it and quit, no T&C."""
+    monkeypatch.setattr(app_mod.sys, "platform", "darwin")
+    f = tmp_path / "plain.txt"
+    f.write_text("hi")
+    patch_launch(monkeypatch, file_opens=[f])
+    assert app_mod.main([]) == 0
+    assert not f.exists() and Path(str(f) + EXTENSION).exists()
+    assert FakeWindow.instances == []
+
+
+def test_cold_open_with_annoyed_file_still_opens_the_window(qapp, monkeypatch, tmp_path):
+    monkeypatch.setattr(app_mod.sys, "platform", "darwin")
+    f = tmp_path / "plain.txt"
+    f.write_text("hi")
+    locked, _ = lock_file(f)
+    patch_launch(monkeypatch, file_opens=[locked])
+    app_mod.main([])
+    assert len(FakeWindow.instances) == 1
+    assert FakeWindow.instances[0].opened == [(locked, True)]

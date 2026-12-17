@@ -101,3 +101,53 @@ def test_e_key_picks_the_eraser_and_digits_switch_back(qtbot):
     assert w.selected == UNPAINTED
     qtbot.keyClick(w, Qt.Key_7)
     assert w.selected == 7
+
+
+def _paint_by_hand(qtbot, w, target):
+    """Paint like a player: number key for the color, then a real click on each cell."""
+    for color in range(10):
+        qtbot.keyClick(w, str(color))
+        for y, row in enumerate(target):
+            for x, c in enumerate(row):
+                if c == color:
+                    qtbot.mouseClick(w.grid, Qt.LeftButton, pos=w.grid.cell_rect(x, y).center())
+
+
+def _press_done(qtbot, w):
+    with qtbot.waitSignal(w.finished, timeout=1000) as sig:
+        qtbot.mouseClick(w.findChild(QPushButton, "done"), Qt.LeftButton)
+    return sig.args[0]
+
+
+def test_target_is_a_full_40_by_20_grid_of_palette_numbers():
+    from notcrypto.games.colorbynumber import GRID_H, GRID_W, PALETTE
+    assert len(TARGET) == GRID_H and all(len(row) == GRID_W for row in TARGET)
+    assert {c for row in TARGET for c in row} <= set(range(len(PALETTE)))
+
+
+def test_painting_by_hand_every_cell_wins_at_two_sizes(qtbot):
+    for size in ((1100, 800), (900, 680)):
+        w = make(qtbot, size)
+        _paint_by_hand(qtbot, w, TARGET)
+        assert w.model.cells == TARGET
+        assert _press_done(qtbot, w) is True
+
+
+def test_one_wrong_shade_loses(qtbot):
+    w = make(qtbot)
+    _paint_by_hand(qtbot, w, TARGET)
+    y, x = 6, 10  # a "7" cell
+    assert TARGET[y][x] == 7
+    qtbot.keyClick(w, "0")
+    qtbot.mouseClick(w.grid, Qt.LeftButton, pos=w.grid.cell_rect(x, y).center())
+    assert w.model.wrong_count() == 1
+    assert _press_done(qtbot, w) is False
+
+
+def test_one_erased_cell_loses(qtbot):
+    w = make(qtbot)
+    _paint_by_hand(qtbot, w, TARGET)
+    qtbot.keyClick(w, Qt.Key_E)
+    qtbot.mouseClick(w.grid, Qt.LeftButton, pos=w.grid.cell_rect(0, 0).center())
+    assert w.model.wrong_count() == 1
+    assert _press_done(qtbot, w) is False
