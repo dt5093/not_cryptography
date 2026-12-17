@@ -99,9 +99,12 @@ gives back the original, so one function both locks and unlocks. Each file gets
 random settings.
 
 ## File format (`.annoyed`)
-A header (`NOTCRYPTO1` magic, the original filename, the machine settings, and the
-original's SHA-256), then the Enigma-scrambled bytes. Unlock checks the
-hash before writing anything.
+A header (the original filename, the machine settings, and the original's SHA-256), then
+the Enigma-scrambled bytes. Unlock checks the hash before writing anything.
+
+- v1 (`NOTCRYPTO1`): the header is one plain JSON line. Still readable.
+- v2 (`NOTCRYPTO2`, written since v2.0.2): a 4-byte header length, then the header
+  scrambled with a fixed Enigma setting built into the app, so peeking shows no name or key.
 
 ## Terminal size
 The 31×31 minesweeper board needs about 100×45 characters. If the window is

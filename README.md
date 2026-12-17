@@ -39,7 +39,9 @@ A window opens (it's drawn with Qt, via PySide6). You'll want a mouse.
 
 No. Files really are scrambled with a byte-level Enigma machine (plugboard, three rotors,
 reflector, double-stepping), but the machine settings are stored inside the `.annoyed` file.
-The games are the only thing standing between your friend and the file. Anyone who reads
+Since v2.0.2 that part (and the file's name) is scrambled too, so opening a locked file in a
+text editor shows only noise. The key for that layer ships inside the app, though, so the
+games are still the only thing standing between your friend and the file. Anyone who reads
 this code can skip them.
 
 Locking replaces the original with its `.annoyed` version, but only after checking that the

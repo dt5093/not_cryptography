@@ -1,4 +1,11 @@
-"""The .annoyed file format: MAGIC, one JSON header line, then Enigma-scrambled bytes."""
+"""The .annoyed file format.
+
+v2 (written now): MAGIC, a 4-byte header length, the JSON header scrambled with a built-in
+Enigma setting (so a text editor shows no file name or key), then the scrambled file.
+v1 (still read): MAGIC_V1, one plain JSON header line, then the scrambled file.
+
+None of this is real security: the header key ships inside the app. It stops peeking.
+"""
 
 from __future__ import annotations
 
@@ -11,7 +18,10 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 from notcrypto.enigma import EnigmaSettings, random_settings, scramble
 from notcrypto.recents import mark_recent
 
-MAGIC = b"NOTCRYPTO1\n"
+MAGIC_V1 = b"NOTCRYPTO1\n"
+MAGIC = b"NOTCRYPTO2\n"
+HEADER_LEN_BYTES = 4
+HEADER_SETTINGS = random_settings(random.Random(1937))
 EXTENSION = ".annoyed"
 FALLBACK_NAME = "unlocked_file"
 
@@ -63,7 +73,9 @@ def lock_file(src: Path, rng: random.Random | None = None,
     if master:
         header["master"] = master
     dest = unique_path(src.with_name(src.name + EXTENSION), tag="locked")
-    dest.write_bytes(MAGIC + json.dumps(header).encode() + b"\n" + scramble(data, settings))
+    hidden = scramble(json.dumps(header).encode(), HEADER_SETTINGS)
+    dest.write_bytes(MAGIC + len(hidden).to_bytes(HEADER_LEN_BYTES, "big") + hidden
+                     + scramble(data, settings))
     return dest, settings
 
 
@@ -72,13 +84,9 @@ def read_annoyed(path: Path) -> LockedFile:
         raw = path.read_bytes()
     except OSError as e:
         raise CorruptFileError(f"Can't read that file: {e.strerror or e}") from e
-    if not raw.startswith(MAGIC):
-        raise CorruptFileError("That isn't an .annoyed file.")
-    newline = raw.find(b"\n", len(MAGIC))
-    if newline == -1:
-        raise CorruptFileError("The file's header is damaged.")
+    header_bytes, payload = _split(raw)
     try:
-        header = json.loads(raw[len(MAGIC):newline])
+        header = json.loads(header_bytes)
         settings = EnigmaSettings.from_dict(header["settings"])
         name, digest, size = str(header["name"]), str(header["sha256"]), int(header["size"])
         master = header.get("master")
@@ -86,10 +94,27 @@ def read_annoyed(path: Path) -> LockedFile:
             raise ValueError("bad master")
     except (ValueError, KeyError, TypeError) as e:
         raise CorruptFileError("The file's header is damaged.") from e
-    payload = raw[newline + 1:]
     if len(payload) != size:
         raise CorruptFileError("The file is truncated or damaged.")
     return LockedFile(name, settings, digest, payload, master)
+
+
+def _split(raw: bytes) -> tuple[bytes, bytes]:
+    """(header JSON bytes, scrambled payload) from either file version."""
+    if raw.startswith(MAGIC):
+        start = len(MAGIC) + HEADER_LEN_BYTES
+        if len(raw) < start:
+            raise CorruptFileError("The file's header is damaged.")
+        n = int.from_bytes(raw[len(MAGIC):start], "big")
+        if len(raw) < start + n:
+            raise CorruptFileError("The file's header is damaged.")
+        return scramble(raw[start:start + n], HEADER_SETTINGS), raw[start + n:]
+    if raw.startswith(MAGIC_V1):
+        newline = raw.find(b"\n", len(MAGIC_V1))
+        if newline == -1:
+            raise CorruptFileError("The file's header is damaged.")
+        return raw[len(MAGIC_V1):newline], raw[newline + 1:]
+    raise CorruptFileError("That isn't an .annoyed file.")
 
 
 def unlock_file(path: Path, remove_locked: bool = False) -> Path:
