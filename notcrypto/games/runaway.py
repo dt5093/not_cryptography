@@ -4,12 +4,6 @@ from __future__ import annotations
 
 import random
 
-from textual import events
-from textual.app import ComposeResult
-from textual.widget import Widget
-from textual.widgets import Static
-
-from notcrypto.games.base import GameScreen
 
 FLEE_RADIUS = 3
 ARENA_W, ARENA_H = 80, 24
@@ -44,58 +38,3 @@ class RunawayModel:
             if (x, y) != old and self._distance(mx, my, x, y) > FLEE_RADIUS:
                 self.x, self.y = x, y
                 return
-
-
-class RunButton(Static):
-    can_focus = False
-    DEFAULT_CSS = """
-    RunButton {
-        width: 12; height: 3; content-align: center middle;
-        background: #7ee0c3; color: #1e1b2e; text-style: bold;
-    }
-    """
-
-
-class Arena(Widget):
-    DEFAULT_CSS = f"""
-    Arena {{ width: {ARENA_W}; height: {ARENA_H}; background: #2a2440; margin: 1 0; }}
-    """
-
-
-class RunawayScreen(GameScreen):
-    TITLE = "Runaway Button"
-    INSTRUCTIONS = "Click DECRYPT. That's it. That's the whole game."
-    TIME_LIMIT = 30
-
-    def __init__(self, rng: random.Random | None = None, **kwargs) -> None:
-        super().__init__(**kwargs)
-        self.model = RunawayModel(ARENA_W, ARENA_H, rng=rng)
-
-    def compose_game(self) -> ComposeResult:
-        with Arena(id="arena"):
-            yield RunButton("DECRYPT", id="run-button")
-
-    def on_mount(self) -> None:
-        super().on_mount()
-        self._place()
-
-    def _place(self) -> None:
-        self.query_one("#run-button").styles.offset = (self.model.x, self.model.y)
-
-    def _arena_coords(self, event: events.MouseEvent) -> tuple[int, int] | None:
-        region = self.query_one("#arena").content_region
-        mx, my = event.screen_x - region.x, event.screen_y - region.y
-        if 0 <= mx < ARENA_W and 0 <= my < ARENA_H:
-            return mx, my
-        return None
-
-    def on_mouse_move(self, event: events.MouseMove) -> None:
-        pos = self._arena_coords(event)
-        if pos and self.model.near(*pos):
-            self.model.flee(*pos)
-            self._place()
-
-    def on_mouse_down(self, event: events.MouseDown) -> None:
-        pos = self._arena_coords(event)
-        if pos and self.model.hit(*pos):
-            self.win()

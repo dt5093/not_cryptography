@@ -2,8 +2,19 @@
 
 from __future__ import annotations
 
-from PySide6.QtGui import QFont
+import sys
+from pathlib import Path
+
+from PySide6.QtGui import QFont, QFontDatabase
 from PySide6.QtWidgets import QApplication
+
+
+
+def icon_path() -> Path:
+    """assets/icon.png, from the source tree or from inside a packaged build."""
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2]))
+    return base / "assets" / "icon.png"
+
 
 COLORS: dict[str, str] = {
     "bg": "#1e1b2e",
@@ -50,10 +61,16 @@ QProgressBar::chunk {{ background: {C['pink']}; border-radius: 12px; }}
 QDialog {{ background: {C['panel']}; }}
 """
 
+FONT_FAMILIES = ["Nunito", "Helvetica Neue", "Segoe UI", "Ubuntu", "DejaVu Sans", "Arial"]
+
 
 def apply_theme(app: QApplication) -> None:
     app.setStyleSheet(STYLESHEET)
+    installed = set(QFontDatabase.families())
     font = QFont()
-    font.setFamilies(["SF Pro Rounded", "Nunito", "Segoe UI", "Helvetica Neue", "Arial"])
+    for family in FONT_FAMILIES:
+        if family in installed:
+            font.setFamily(family)
+            break
     font.setPointSize(13)
     app.setFont(font)

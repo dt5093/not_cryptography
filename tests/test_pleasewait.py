@@ -1,7 +1,6 @@
 import pytest
 
-from conftest import GameHarness
-from notcrypto.games.pleasewait import NeedleModel, PleaseWaitScreen
+from notcrypto.games.pleasewait import NeedleModel
 
 
 def test_waiting_full_hour_finishes():
@@ -70,19 +69,3 @@ def test_drag_ignored_unless_held():
     assert m.pos == 0.0
 
 
-async def test_screen_wins_when_needle_reaches_finish():
-    app = GameHarness(lambda: PleaseWaitScreen())
-    async with app.run_test(size=(100, 45)) as pilot:
-        app.screen.model.pos = 1.0
-        await pilot.pause(0.3)
-    assert app.result is True
-
-
-async def test_grab_and_yank_slips():
-    app = GameHarness(lambda: PleaseWaitScreen())
-    async with app.run_test(size=(100, 45)) as pilot:
-        await pilot.mouse_down("#track", offset=(0, 1))
-        assert app.screen.model.held
-        await pilot.hover("#track", offset=(60, 1))
-        assert not app.screen.model.held
-        assert app.result is None

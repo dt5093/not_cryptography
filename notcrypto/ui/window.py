@@ -14,16 +14,11 @@ from notcrypto.fileformat import unlock_with_master
 from notcrypto.ui.dialogs import MasterKeyDialog, ask_decrypt
 from notcrypto.ui.gauntlet import GauntletPage
 from notcrypto.ui.pages import DownloadPage, HomePage, LockPage, TermsPage, UnlockPage
+from notcrypto.ui.theme import icon_path
 from notcrypto.ui.worker import run_in_thread
 
-ICON = Path(__file__).resolve().parents[2] / "assets" / "icon.png"
 DEFAULT_SIZE = (1100, 800)
 MIN_SIZE = (900, 680)
-
-
-def icon_path() -> Path:
-    base = Path(getattr(sys, "_MEIPASS", ICON.parents[1]))
-    return base / "assets" / "icon.png"
 
 
 class MainWindow(QMainWindow):

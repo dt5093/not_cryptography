@@ -1,25 +1,13 @@
-"""NC101's words and pictures: the welcome banner, the mascot, game names, the key sheet."""
+"""NC101's words: the welcome text, what the mascot says, game names, the key sheet."""
 
 from __future__ import annotations
 
 from notcrypto.enigma import EnigmaSettings
 
-BANNER = """\
-╭────────────────────────────────────────────────────────────╮
-│                                                            │
-│      ✿  Welcome to Not-Cryptography 101!  ✿                │
-│                                                            │
-│      Military-grade* file locking, powered by misery.      │
-│      * the military in question is a toddler with a stick  │
-│                                                            │
-╰────────────────────────────────────────────────────────────╯"""
-
-MASCOT = """\
-      ╭───────╮
-      │ ◕   ◕ │   "hiii!! i scramble files :3
-      │   ▿   │    and then i make your friends
-      ╰─┬───┬─╯    play games until they cry"
-        ╵   ╵"""
+WELCOME = "Welcome to Not-Cryptography 101!"
+TAGLINE = "Military-grade* file locking, powered by misery."
+FOOTNOTE = "* the military in question is a toddler with a stick"
+MASCOT_SAYS = "hiii!! i scramble files :3\nand then i make your friends\nplay games until they cry"
 
 GAME_NAMES = {
     "runaway": "Runaway Button",

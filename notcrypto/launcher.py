@@ -1,41 +1,24 @@
-"""Bits that make the packaged app friendly: window sizing and a quick self-test."""
+"""A quick self-test, used to check a packaged build actually works."""
 
 from __future__ import annotations
 
 import os
-import sys
 import tempfile
-import time
 from pathlib import Path
-from typing import TextIO
-
-
-def request_terminal_size(cols: int, rows: int, stream: TextIO | None = None,
-                          settle: float = 0.3) -> None:
-    """Ask the terminal window to grow to cols x rows. Best effort; many terminals ignore it."""
-    stream = stream or sys.stdout
-    try:
-        if not stream.isatty():
-            return
-        if sys.platform == "win32":
-            os.system(f"mode con: cols={cols} lines={rows}")  # classic console window
-        else:
-            stream.write(f"\x1b[8;{rows};{cols}t")  # xterm window op (Terminal.app, many others)
-            stream.flush()
-        if settle:
-            time.sleep(settle)
-    except Exception:
-        pass
 
 
 def self_test() -> int:
-    """Lock and unlock a temp file and load every game. Used to check a packaged build."""
+    """Lock and unlock a temp file, then build the window and every game offscreen."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
     from notcrypto import audio  # noqa: F401
     from notcrypto.fileformat import lock_file, unlock_file
-    from notcrypto.games import GAME_SCREENS
     from notcrypto.gauntlet import GAME_IDS
+    from notcrypto.ui.games import GAME_WIDGETS
+    from notcrypto.ui.window import MainWindow
 
-    assert set(GAME_SCREENS) == set(GAME_IDS), "missing games"
+    assert set(GAME_WIDGETS) == set(GAME_IDS), "missing games"
     with tempfile.TemporaryDirectory() as tmp:
         src = Path(tmp) / "test.bin"
         data = os.urandom(4096)
@@ -43,5 +26,12 @@ def self_test() -> int:
         locked, _ = lock_file(src)
         src.unlink()
         assert unlock_file(locked).read_bytes() == data, "round trip failed"
+
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow(fast=True)
+    for cls in GAME_WIDGETS.values():
+        cls(progress_label="self-test").deleteLater()
+    window.deleteLater()
+    app.processEvents()
     print("self-test ok")
     return 0

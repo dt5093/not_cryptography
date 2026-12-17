@@ -1,11 +1,9 @@
 import random
 
-from conftest import GameHarness
 from notcrypto.games.colorbynumber import (
     PALETTE,
     TARGET,
     ColorByNumberModel,
-    ColorByNumberScreen,
 )
 
 
@@ -55,30 +53,3 @@ def test_paint_out_of_bounds_ignored():
     m.paint(0, 20, 3)
 
 
-async def test_done_with_blank_grid_loses():
-    app = GameHarness(lambda: ColorByNumberScreen())
-    async with app.run_test(size=(100, 45)) as pilot:
-        await pilot.click("#done")
-        await pilot.pause()
-    assert app.result is False
-
-
-async def test_done_when_complete_wins():
-    app = GameHarness(lambda: ColorByNumberScreen())
-    async with app.run_test(size=(100, 45)) as pilot:
-        m = app.screen.model
-        for y, row in enumerate(TARGET):
-            for x, c in enumerate(row):
-                m.paint(x, y, c)
-        await pilot.click("#done")
-        await pilot.pause()
-    assert app.result is True
-
-
-async def test_click_paints_selected_color():
-    app = GameHarness(lambda: ColorByNumberScreen())
-    async with app.run_test(size=(100, 45)) as pilot:
-        await pilot.press("7")
-        await pilot.click("#grid", offset=(4, 2))  # cell (2, 2)
-        await pilot.pause()
-        assert app.screen.model.cells[2][2] == 7

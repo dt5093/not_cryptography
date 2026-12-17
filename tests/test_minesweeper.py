@@ -1,7 +1,6 @@
 import random
 
-from conftest import GameHarness
-from notcrypto.games.minesweeper import MinesweeperModel, MinesweeperScreen
+from notcrypto.games.minesweeper import MinesweeperModel
 
 
 def fresh(seed=0, **kw):
@@ -66,28 +65,6 @@ def test_cell_view():
     assert m.cell(0, 0) == "flag"
 
 
-async def test_click_mine_loses():
-    app = GameHarness(lambda: MinesweeperScreen(rng=random.Random(5), boom_delay=0))
-    async with app.run_test(size=(100, 45)) as pilot:
-        board = app.screen.query_one("#board")
-        t = board.tile
-        await pilot.click("#board", offset=(9 * 2 * t, 7 * t))
-        m = app.screen.model
-        mx, my = next((x, y) for y in range(m.h) for x in range(m.w)
-                      if m.mines[y][x] and not m.flagged[y][x])
-        await pilot.click("#board", offset=(mx * 2 * t, my * t))
-        await pilot.pause(0.2)
-    assert app.result is False
-
-
-async def test_right_click_flags():
-    app = GameHarness(lambda: MinesweeperScreen(rng=random.Random(5)))
-    async with app.run_test(size=(100, 45)) as pilot:
-        t = app.screen.query_one("#board").tile
-        await pilot.click("#board", offset=(3 * 2 * t + 1, 2 * t + 1), button=3)
-        assert app.screen.model.flagged[2][3]
-
-
 # --- Google rules -----------------------------------------------------------
 
 def rigged(mines, w=5, h=5):
@@ -145,25 +122,3 @@ def test_clicking_number_with_a_wrong_flag_explodes():
     assert m.exploded == (0, 0)
 
 
-async def test_counter_shows_mines_left():
-    screen = MinesweeperScreen(rng=random.Random(1), boom_delay=0)
-    app = GameHarness(lambda: screen)
-    async with app.run_test(size=(120, 50)) as pilot:
-        await pilot.pause()
-        text = str(screen.query_one("#mine-counter").content)
-        assert "50" in text and "left" in text.lower() and "Flags" not in text
-
-
-async def test_tiles_grow_to_fill_big_windows():
-    sizes = {}
-    for size in ((100, 45), (200, 62)):
-        app = GameHarness(lambda: MinesweeperScreen(rng=random.Random(1)))
-        async with app.run_test(size=size) as pilot:
-            await pilot.pause()
-            board = app.screen.query_one("#board")
-            sizes[size] = board.tile
-            # the board fits on screen, with the header, instructions and counter above it
-            assert board.region.bottom <= size[1] and board.region.right <= size[0]
-            assert board.region.width == 18 * 2 * board.tile
-            assert board.region.height == 14 * board.tile
-    assert sizes[(100, 45)] >= 2 and sizes[(200, 62)] > sizes[(100, 45)]

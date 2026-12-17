@@ -152,3 +152,13 @@ def test_unlock_good_file_starts_gauntlet(qtbot, tmp_path):
     with qtbot.waitSignal(page.start_gauntlet, timeout=5000) as sig:
         page.choose(locked)
     assert sig.args == [locked]
+
+
+def test_home_shows_welcome_mascot_and_speech(qtbot):
+    page = show(qtbot, HomePage())
+    texts = " ".join(label.text() for label in page.findChildren(QLabel))
+    assert "Welcome to Not-Cryptography 101!" in texts
+    assert "toddler with a stick" in texts
+    assert "i scramble files" in texts
+    mascot = page.findChild(QLabel, "mascot")
+    assert mascot.pixmap() is not None and not mascot.pixmap().isNull()

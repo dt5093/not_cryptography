@@ -8,20 +8,11 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QDialog, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
                                QMessageBox, QPushButton, QVBoxLayout, QWidget)
 
-from notcrypto.desktop import DECRYPT_BUTTON, POPUP_TEXT, TITLE
+from notcrypto.desktop import DECRYPT_BUTTON, POPUP_TEXT, TITLE, clean_path
 from notcrypto.fileformat import CorruptFileError, check_master
 from notcrypto.masterkey import WrongMasterKey, load_fingerprint, set_master_key
 from notcrypto.ui.theme import COLORS
 from notcrypto.ui.worker import run_in_thread
-
-
-def clean_path(raw: str) -> Path:
-    """Accept pasted paths: surrounding quotes, escaped spaces and ~ are all fine."""
-    s = raw.strip()
-    if len(s) >= 2 and s[0] == s[-1] and s[0] in "'\"":
-        s = s[1:-1]
-    s = s.replace("\\ ", " ")
-    return Path(s).expanduser()
 
 
 def _button(text: str, name: str, kind: str | None = None) -> QPushButton:

@@ -6,15 +6,15 @@ from pathlib import Path
 from time import monotonic
 
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QDragEnterEvent, QDropEvent, QFont
+from PySide6.QtGui import QDragEnterEvent, QDropEvent, QFont, QPixmap
 from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QProgressBar,
                                QPushButton, QTextBrowser, QVBoxLayout, QWidget)
 
 from notcrypto.fileformat import CorruptFileError, lock_in_place, read_annoyed
 from notcrypto.masterkey import load_fingerprint
 from notcrypto.terms import DISAGREE_PROMPTS, PACK_NAMES, TERMS_TEXT
-from notcrypto.ui.art import BANNER, MASCOT, key_sheet
-from notcrypto.ui.theme import COLORS
+from notcrypto.ui.art import FOOTNOTE, MASCOT_SAYS, TAGLINE, WELCOME, key_sheet
+from notcrypto.ui.theme import COLORS, icon_path
 from notcrypto.ui.worker import run_in_thread
 
 MONO = ["Menlo", "SF Mono", "Consolas", "DejaVu Sans Mono", "monospace"]
@@ -149,15 +149,30 @@ class HomePage(QWidget):
         super().__init__()
         lay = QVBoxLayout(self)
         lay.addStretch(1)
-        banner = QLabel(BANNER, alignment=Qt.AlignCenter)
-        banner.setFont(mono_font(17))
-        banner.setStyleSheet(f"color: {COLORS['pink']}; font-weight: 700;")
-        lay.addWidget(banner)
-        lay.addSpacing(18)
-        mascot = QLabel(MASCOT, alignment=Qt.AlignCenter)
-        mascot.setFont(mono_font(17))
-        mascot.setStyleSheet(f"color: {COLORS['mint']};")
-        lay.addWidget(mascot)
+        welcome = QLabel(WELCOME, alignment=Qt.AlignCenter)
+        welcome.setStyleSheet(f"color: {COLORS['pink']}; font-size: 40px; font-weight: 900;")
+        lay.addWidget(welcome)
+        tagline = QLabel(TAGLINE, alignment=Qt.AlignCenter)
+        tagline.setStyleSheet(f"color: {COLORS['lavender']}; font-size: 18px;")
+        lay.addWidget(tagline)
+        footnote = QLabel(FOOTNOTE, alignment=Qt.AlignCenter)
+        footnote.setStyleSheet("color: #8a80a8; font-size: 13px; font-style: italic;")
+        lay.addWidget(footnote)
+        lay.addSpacing(26)
+        friend = QHBoxLayout()
+        friend.addStretch(1)
+        mascot = QLabel(objectName="mascot")
+        mascot.setPixmap(QPixmap(str(icon_path())).scaled(
+            150, 150, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        friend.addWidget(mascot)
+        friend.addSpacing(14)
+        bubble = QLabel(f"“{MASCOT_SAYS}”", objectName="speech")
+        bubble.setStyleSheet(f"background: {COLORS['panel']}; color: {COLORS['mint']};"
+                             " font-size: 17px; font-weight: 700; padding: 16px 20px;"
+                             " border-radius: 20px;")
+        friend.addWidget(bubble, 0, Qt.AlignVCenter)
+        friend.addStretch(1)
+        lay.addLayout(friend)
         lay.addSpacing(30)
         row = QHBoxLayout()
         row.addStretch(1)

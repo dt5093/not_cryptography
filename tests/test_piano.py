@@ -1,10 +1,8 @@
-import asyncio
 
 import pytest
 
-from conftest import GameHarness
 from notcrypto import audio
-from notcrypto.games.piano import KEYMAP, MELODIES, Melody, PianoModel, PianoScreen, note_freq
+from notcrypto.games.piano import KEYMAP, MELODIES, Melody, PianoModel, note_freq
 
 TINY = Melody("tiny", ["C4", "E4", "G4"], "hint")
 KEY_FOR = {v: k for k, v in KEYMAP.items()}
@@ -66,28 +64,3 @@ def test_play_tone_never_raises_on_device_error(monkeypatch):
     assert audio._disabled
 
 
-class FastPiano(PianoScreen):
-    BOOT_SECONDS = 0
-
-
-async def test_playing_melody_wins():
-    app = GameHarness(lambda: FastPiano(melody=TINY))
-    async with app.run_test(size=(100, 45)) as pilot:
-        await pilot.pause()
-        for n in TINY.notes:
-            await pilot.press(KEY_FOR[n])
-        await pilot.pause()
-    assert app.result is True
-
-
-async def test_keys_ignored_during_boot():
-    class SlowBoot(PianoScreen):
-        BOOT_SECONDS = 5
-
-    app = GameHarness(lambda: SlowBoot(melody=TINY))
-    async with app.run_test(size=(100, 45)) as pilot:
-        await pilot.pause()
-        for n in TINY.notes:
-            await pilot.press(KEY_FOR[n])
-        await pilot.pause()
-        assert app.result is None
