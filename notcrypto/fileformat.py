@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from notcrypto.enigma import EnigmaSettings, random_settings, scramble
+from notcrypto.recents import mark_recent
 
 MAGIC = b"NOTCRYPTO1\n"
 EXTENSION = ".annoyed"
@@ -99,6 +100,7 @@ def unlock_file(path: Path, remove_locked: bool = False) -> Path:
         raise CorruptFileError("The file was tampered with or damaged. Nothing was written.")
     dest = unique_path(path.parent / _safe_name(locked.original_name))
     dest.write_bytes(data)
+    mark_recent(dest)
     if remove_locked:
         path.unlink()
     return dest
@@ -121,6 +123,7 @@ def lock_in_place(src: Path, master: dict | None = None) -> Path:
         dest.unlink(missing_ok=True)
         raise
     src.unlink()
+    mark_recent(dest)
     return dest
 
 
