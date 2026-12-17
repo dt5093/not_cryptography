@@ -8,18 +8,18 @@ def fresh(seed=0, **kw):
     return MinesweeperModel(rng=random.Random(seed), **kw)
 
 
-def test_exactly_198_mines_and_density():
+def test_50_mines_on_googles_medium_board():
     m = fresh()
-    m.reveal(15, 15)
-    assert (m.w, m.h) == (31, 31)
-    assert sum(map(sum, m.mines)) == 198
-    assert round(198 / (31 * 31), 3) == 0.206
+    m.reveal(9, 7)
+    assert (m.w, m.h) == (18, 14)
+    assert sum(map(sum, m.mines)) == 50
+    assert 0.19 < 50 / (18 * 14) < 0.21  # still about as dense as Google's Hard
 
 
 def test_first_click_safe():
     for seed in range(200):
         m = fresh(seed)
-        assert m.reveal(seed % 31, (seed * 7) % 31) != "boom"
+        assert m.reveal(seed % 18, (seed * 7) % 14) != "boom"
 
 
 def test_flood_fill():
@@ -34,7 +34,7 @@ def test_flood_fill():
 def test_boom():
     m = fresh(1)
     m.reveal(0, 0)
-    mx, my = next((x, y) for y in range(31) for x in range(31) if m.mines[y][x])
+    mx, my = next((x, y) for y in range(m.h) for x in range(m.w) if m.mines[y][x])
     assert m.reveal(mx, my) == "boom"
 
 
@@ -52,7 +52,7 @@ def test_win_when_all_safe_revealed():
 def test_flag_blocks_reveal():
     m = fresh(2)
     m.reveal(0, 0)
-    mx, my = next((x, y) for y in range(31) for x in range(31) if m.mines[y][x])
+    mx, my = next((x, y) for y in range(m.h) for x in range(m.w) if m.mines[y][x])
     m.toggle_flag(mx, my)
     assert m.reveal(mx, my) == "ok"
     m.toggle_flag(mx, my)
@@ -69,11 +69,13 @@ def test_cell_view():
 async def test_click_mine_loses():
     app = GameHarness(lambda: MinesweeperScreen(rng=random.Random(5), boom_delay=0))
     async with app.run_test(size=(100, 45)) as pilot:
-        await pilot.click("#board", offset=(15 * 2, 15))
+        board = app.screen.query_one("#board")
+        t = board.tile
+        await pilot.click("#board", offset=(9 * 2 * t, 7 * t))
         m = app.screen.model
-        mx, my = next((x, y) for y in range(31) for x in range(31)
+        mx, my = next((x, y) for y in range(m.h) for x in range(m.w)
                       if m.mines[y][x] and not m.flagged[y][x])
-        await pilot.click("#board", offset=(mx * 2, my))
+        await pilot.click("#board", offset=(mx * 2 * t, my * t))
         await pilot.pause(0.2)
     assert app.result is False
 
@@ -81,7 +83,8 @@ async def test_click_mine_loses():
 async def test_right_click_flags():
     app = GameHarness(lambda: MinesweeperScreen(rng=random.Random(5)))
     async with app.run_test(size=(100, 45)) as pilot:
-        await pilot.click("#board", offset=(3 * 2, 2), button=3)
+        t = app.screen.query_one("#board").tile
+        await pilot.click("#board", offset=(3 * 2 * t + 1, 2 * t + 1), button=3)
         assert app.screen.model.flagged[2][3]
 
 
@@ -99,24 +102,24 @@ def rigged(mines, w=5, h=5):
 def test_first_click_always_opens_an_empty_patch():
     for seed in range(200):
         m = fresh(seed)
-        x, y = seed % 31, (seed * 7) % 31  # includes corners and edges
+        x, y = seed % 18, (seed * 7) % 14  # includes corners and edges
         m.reveal(x, y)
         assert m.count(x, y) == 0, seed
         assert not any(m.mines[ny][nx] for nx, ny in m._neighbors(x, y))
         assert sum(map(sum, m.revealed)) > 1  # a patch, not one square
-        assert sum(map(sum, m.mines)) == 198
+        assert sum(map(sum, m.mines)) == 50
 
 
 def test_mines_left_counts_down_with_flags():
     m = fresh()
-    m.reveal(15, 15)
-    assert m.mines_left == 198
-    hidden = [(x, y) for y in range(31) for x in range(31) if not m.revealed[y][x]]
+    m.reveal(9, 7)
+    assert m.mines_left == 50
+    hidden = [(x, y) for y in range(m.h) for x in range(m.w) if not m.revealed[y][x]]
     m.toggle_flag(*hidden[0])
     m.toggle_flag(*hidden[1])
-    assert m.mines_left == 196
+    assert m.mines_left == 48
     m.toggle_flag(*hidden[1])
-    assert m.mines_left == 197
+    assert m.mines_left == 49
 
 
 def test_clicking_number_with_enough_flags_opens_neighbors():
@@ -148,4 +151,19 @@ async def test_counter_shows_mines_left():
     async with app.run_test(size=(120, 50)) as pilot:
         await pilot.pause()
         text = str(screen.query_one("#mine-counter").content)
-        assert "198" in text and "left" in text.lower() and "Flags" not in text
+        assert "50" in text and "left" in text.lower() and "Flags" not in text
+
+
+async def test_tiles_grow_to_fill_big_windows():
+    sizes = {}
+    for size in ((100, 45), (200, 62)):
+        app = GameHarness(lambda: MinesweeperScreen(rng=random.Random(1)))
+        async with app.run_test(size=size) as pilot:
+            await pilot.pause()
+            board = app.screen.query_one("#board")
+            sizes[size] = board.tile
+            # the board fits on screen, with the header, instructions and counter above it
+            assert board.region.bottom <= size[1] and board.region.right <= size[0]
+            assert board.region.width == 18 * 2 * board.tile
+            assert board.region.height == 14 * board.tile
+    assert sizes[(100, 45)] >= 2 and sizes[(200, 62)] > sizes[(100, 45)]

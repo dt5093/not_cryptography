@@ -10,6 +10,7 @@ from time import monotonic
 
 from textual import events, work
 from textual.app import App, ComposeResult
+from textual.binding import Binding
 from textual.containers import Center, Horizontal, VerticalScroll
 from textual.screen import ModalScreen, Screen
 from textual.widgets import Button, Input, ProgressBar, Static
@@ -18,11 +19,13 @@ from notcrypto import desktop, games
 from notcrypto.enigma import EnigmaSettings
 from notcrypto.fileformat import (
     CorruptFileError,
+    check_master,
     lock_in_place,
     read_annoyed,
     unlock_file,
     unlock_with_master,
 )
+from notcrypto.games.base import GameScreen
 from notcrypto.gauntlet import new_gauntlet
 from notcrypto.launcher import self_test
 from notcrypto.masterkey import WrongMasterKey, load_fingerprint, set_master_key
@@ -187,11 +190,6 @@ class DownloadScreen(Screen[None]):
 
 
 class HomeScreen(Screen[None]):
-    BINDINGS = [("ctrl+d", "master_key", "")]  # deliberately undocumented and not shown
-
-    def action_master_key(self) -> None:
-        self.app.push_screen(MasterKeyScreen())
-
     DEFAULT_CSS = """
     HomeScreen { align: center middle; }
     #banner { width: auto; color: #f6b8d1; text-style: bold; }
@@ -349,7 +347,11 @@ class UnlockScreen(_PathScreen):
 
 
 class MasterKeyScreen(ModalScreen[None]):
-    """The secret door. Set your master key once; after that it opens any file you locked."""
+    """The secret door, opened with Ctrl+D from anywhere.
+
+    The first time (outside the games) it sets your master key. After that, the right key
+    offers "Skip level" (during the games) or "Force de-encrypt".
+    """
 
     BINDINGS = [("escape", "close", "")]
     DEFAULT_CSS = """
@@ -360,10 +362,17 @@ class MasterKeyScreen(ModalScreen[None]):
     #mk-message { color: #f6b8d1; height: auto; margin: 1 0 0 0; }
     """
 
+    def __init__(self, gauntlet: "GauntletScreen | None" = None) -> None:
+        super().__init__()
+        self.gauntlet = gauntlet
+
     def compose(self) -> ComposeResult:
-        has_key = load_fingerprint() is not None
         with VerticalScroll(id="mk-box"):
-            if has_key:
+            if self.gauntlet is not None:
+                yield Static(f"🗝  Master key for {self.gauntlet.path.name}", id="mk-title")
+                yield Input(placeholder="master key", password=True, id="mk-key")
+                yield Button("Unlock", id="mk-unlock", variant="warning")
+            elif load_fingerprint() is not None:
                 yield Static("🗝  Master key", id="mk-title")
                 yield Input(placeholder="/path/to/file.annoyed", id="mk-path")
                 yield Input(placeholder="master key", password=True, id="mk-key")
@@ -382,6 +391,15 @@ class MasterKeyScreen(ModalScreen[None]):
     def action_close(self) -> None:
         self.dismiss(None)
 
+    def _target(self) -> Path:
+        if self.gauntlet is not None:
+            return self.gauntlet.path
+        return clean_path(self.query_one("#mk-path", Input).value)
+
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        if event.input.id == "mk-key":
+            self.query_one("#mk-unlock", Button).press()
+
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "mk-save":
             new = self.query_one("#new-key", Input).value
@@ -395,20 +413,87 @@ class MasterKeyScreen(ModalScreen[None]):
                 return
             self.show("Saved. Files you lock from now on will open with this key. Esc to close.")
         elif event.button.id == "mk-unlock":
-            path = clean_path(self.query_one("#mk-path", Input).value)
             self.show("Checking…")
-            self._unlock(path, self.query_one("#mk-key", Input).value)
+            self._check(self._target(), self.query_one("#mk-key", Input).value)
 
     @work(thread=True, exclusive=True)
-    def _unlock(self, path: Path, key: str) -> None:
+    def _check(self, path: Path, key: str) -> None:
+        try:
+            check_master(path, key)
+        except (WrongMasterKey, CorruptFileError) as e:
+            self.app.call_from_thread(self.show, str(e))
+            return
+        except OSError as e:
+            self.app.call_from_thread(self.show, f"Couldn't open it: {e.strerror or e}")
+            return
+        self.app.call_from_thread(self._ask, path, key)
+
+    def _current_game(self) -> "GameScreen | None":
+        return next((s for s in reversed(self.app.screen_stack) if isinstance(s, GameScreen)), None)
+
+    def _ask(self, path: Path, key: str) -> None:
+        self.show("Key accepted.")
+        can_skip = self.gauntlet is not None and self._current_game() is not None
+        self.app.push_screen(MasterChoiceScreen(can_skip),
+                             lambda choice: self._chosen(choice, path, key))
+
+    def _chosen(self, choice: str | None, path: Path, key: str) -> None:
+        if choice == "skip":
+            game = self._current_game()
+            self.dismiss(None)
+            if game is not None:
+                game.win()  # waits politely until this box has closed
+        elif choice == "force":
+            self.show("Force de-encrypting…")
+            self._force(path, key)
+
+    @work(thread=True, exclusive=True)
+    def _force(self, path: Path, key: str) -> None:
         try:
             out = unlock_with_master(path, key)
-            message = f"Unlocked, no games needed. 😎\n{out}"
         except (WrongMasterKey, CorruptFileError) as e:
-            message = str(e)
+            self.app.call_from_thread(self.show, str(e))
+            return
         except OSError as e:
-            message = f"Couldn't unlock it: {e.strerror or e}"
-        self.app.call_from_thread(self.show, message)
+            self.app.call_from_thread(self.show, f"Couldn't unlock it: {e.strerror or e}")
+            return
+        self.app.call_from_thread(self._forced, out)
+
+    def _forced(self, out: Path) -> None:
+        if self.gauntlet is not None:
+            self.gauntlet.force_finish(out)  # closes this box and the game
+        else:
+            self.show(f"Unlocked, no games needed. 😎\n{out}")
+
+
+class MasterChoiceScreen(ModalScreen[str | None]):
+    """What the master key does: skip this game, or open the file right now."""
+
+    BINDINGS = [("escape", "cancel", "")]
+    DEFAULT_CSS = """
+    MasterChoiceScreen { align: center middle; background: #1e1b2e 60%; }
+    #mc-box { width: 56; height: auto; border: heavy #7ee0c3; padding: 1 2; background: #2a2440; }
+    #mc-title { width: 100%; text-align: center; text-style: bold; color: #7ee0c3; margin: 0 0 1 0; }
+    #mc-buttons { width: 100%; height: auto; align: center middle; }
+    #mc-buttons Button { margin: 0 1; }
+    """
+
+    def __init__(self, can_skip: bool) -> None:
+        super().__init__()
+        self.can_skip = can_skip
+
+    def compose(self) -> ComposeResult:
+        with VerticalScroll(id="mc-box"):
+            yield Static("🗝  Master key accepted. Now what?", id="mc-title")
+            with Horizontal(id="mc-buttons"):
+                yield Button("Skip level", id="mk-skip", variant="primary", disabled=not self.can_skip)
+                yield Button("Force de-encrypt", id="mk-force", variant="warning")
+
+    def action_cancel(self) -> None:
+        self.dismiss(None)
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        self.dismiss({"mk-skip": "skip", "mk-force": "force"}.get(event.button.id))
 
 
 class GauntletScreen(Screen[None]):
@@ -426,6 +511,22 @@ class GauntletScreen(Screen[None]):
         self.gauntlet = new_gauntlet(rng)
         self.failures = 0
         self.delay = 0.05 if fast else 2.0
+        self.forced = False
+
+    @property
+    def finished(self) -> bool:
+        return self.forced or self.gauntlet.done
+
+    def force_finish(self, out: Path) -> None:
+        """The master key opened the file: close everything above us and say so."""
+        self.forced = True
+        while self.app.screen is not self and len(self.app.screen_stack) > 1:
+            top = self.app.screen
+            if isinstance(top, GameScreen):
+                top._finished = True
+            self.app.pop_screen()
+        self.query_one("#g-status", Static).update("Master key used. The games have been skipped.")
+        self._finished_message(f"🔓 FORCE DE-ENCRYPTED 🔓\n\nYour file is at:\n{out}")
 
     def compose(self) -> ComposeResult:
         with Center():
@@ -450,6 +551,8 @@ class GauntletScreen(Screen[None]):
         self.query_one("#g-message", Static).update(message)
 
     def _start_next(self) -> None:
+        if self.forced:
+            return
         if self.app.screen is not self:  # wait for the too-small overlay to go away
             self.set_timer(0.5, self._start_next)
             return
@@ -458,6 +561,8 @@ class GauntletScreen(Screen[None]):
         self.app.push_screen(screen_cls(progress_label=f"Game {n}/{total}"), self._on_result)
 
     def _on_result(self, won: bool | None) -> None:
+        if self.forced:
+            return
         lost_name = GAME_NAMES.get(self.gauntlet.current, "that")
         if won:
             self.gauntlet.win()
@@ -498,6 +603,15 @@ class GauntletScreen(Screen[None]):
 class NotCryptoApp(App[None]):
     TITLE = "Not-Cryptography 101"
     ENABLE_COMMAND_PALETTE = False
+    # The secret master key door: works on every screen, even while typing in a box.
+    BINDINGS = [Binding("ctrl+d", "master_key", show=False, priority=True)]
+
+    def action_master_key(self) -> None:
+        if isinstance(self.screen, (MasterKeyScreen, MasterChoiceScreen)):
+            return
+        gauntlet = next((s for s in reversed(self.screen_stack)
+                         if isinstance(s, GauntletScreen) and not s.finished), None)
+        self.push_screen(MasterKeyScreen(gauntlet))
     CSS = """
     Screen { background: #1e1b2e; }
     Button { border: none; }

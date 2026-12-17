@@ -72,7 +72,13 @@ class GameScreen(Screen[bool]):
         return "  ·  ".join(parts)
 
     def _tick_clock(self) -> None:
-        if self._finished:
+        now = monotonic()
+        covered = self.app.screen is not self
+        if covered and self._deadline is not None:
+            # Paused while something (the master key box, the too-small notice) is on top
+            self._deadline += now - getattr(self, "_last_tick", now)
+        self._last_tick = now
+        if self._finished or covered:
             return
         self.query_one("#game-header", Static).update(self._header_text())
         left = self.time_left()

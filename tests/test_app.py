@@ -215,7 +215,7 @@ def test_clean_path():
 
 async def test_ctrl_d_sets_then_uses_master_key(tmp_path):
     from notcrypto import masterkey
-    from notcrypto.app import MasterKeyScreen
+    from notcrypto.app import MasterChoiceScreen, MasterKeyScreen
     from notcrypto.fileformat import lock_in_place
 
     app = make_app()
@@ -245,6 +245,9 @@ async def test_ctrl_d_sets_then_uses_master_key(tmp_path):
         app.screen.query_one("#mk-key", Input).value = "swordfish"
         await pilot.pause(0.5)  # Textual ignores a second press during the button's press animation
         await click_when_ready(pilot, "#mk-unlock")
+        await wait_for(pilot, lambda: isinstance(app.screen, MasterChoiceScreen), timeout=10)
+        assert app.screen.query_one("#mk-skip", Button).disabled  # no game to skip on home
+        await click_when_ready(pilot, "#mk-force")
         await wait_for(pilot, lambda: src.exists(), timeout=10)
     assert src.read_bytes() == b"dear diary" and not locked.exists()
 
@@ -272,3 +275,126 @@ async def test_mismatched_new_keys_rejected():
         msg = app.screen.query_one("#mk-message", Static)
         await wait_for(pilot, lambda: "don't match" in str(msg.content))
     assert masterkey.load_fingerprint() is None
+
+
+
+# --- Ctrl+D anywhere --------------------------------------------------------
+
+def locked_with_master(tmp_path, key="swordfish"):
+    from notcrypto import masterkey
+    from notcrypto.fileformat import lock_in_place
+
+    masterkey.set_master_key(key)
+    src = tmp_path / "diary.txt"
+    src.write_bytes(b"dear diary")
+    return src, lock_in_place(src, master=masterkey.load_fingerprint())
+
+
+async def enter_master_key(pilot, key):
+    from notcrypto.app import MasterKeyScreen
+
+    app = pilot.app
+    await pilot.press("ctrl+d")
+    await wait_for(pilot, lambda: isinstance(app.screen, MasterKeyScreen))
+    assert not app.screen.query("#mk-path")  # the games already know which file
+    app.screen.query_one("#mk-key", Input).value = key
+    await click_when_ready(pilot, "#mk-unlock")
+
+
+async def test_ctrl_d_works_on_the_terms_screen():
+    from notcrypto.app import MasterKeyScreen
+
+    app = make_app()
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_for(pilot, lambda: isinstance(app.screen, TermsScreen))
+        await pilot.press("ctrl+d")
+        await wait_for(pilot, lambda: isinstance(app.screen, MasterKeyScreen))
+
+
+async def test_ctrl_d_works_while_typing_in_a_box():
+    from notcrypto.app import MasterKeyScreen
+
+    app = make_app()
+    async with app.run_test(size=SIZE) as pilot:
+        await get_to_home(pilot)
+        await click_when_ready(pilot, "#lock")
+        await wait_for(pilot, lambda: isinstance(app.screen, LockScreen))
+        app.screen.query_one("#path", Input).focus()
+        await pilot.pause(0.1)
+        await pilot.press("ctrl+d")
+        await wait_for(pilot, lambda: isinstance(app.screen, MasterKeyScreen))
+
+
+async def test_skip_level_during_the_games(tmp_path, monkeypatch):
+    from notcrypto.app import MasterChoiceScreen
+
+    src, locked = locked_with_master(tmp_path)
+    stub_games(monkeypatch, [None] * 10)   # games that never end on their own
+    app = make_app(start_path=locked)
+    async with app.run_test(size=SIZE) as pilot:
+        await get_to_home(pilot)
+        await wait_for(pilot, lambda: isinstance(app.screen, GameScreen))
+        assert app.screen.progress_label == "Game 1/5"
+        await enter_master_key(pilot, "swordfish")
+        await wait_for(pilot, lambda: isinstance(app.screen, MasterChoiceScreen), timeout=10)
+        await click_when_ready(pilot, "#mk-skip")
+        await wait_for(pilot, lambda: isinstance(app.screen, GameScreen)
+                       and app.screen.progress_label == "Game 2/5", timeout=5)
+        g = next(s for s in app.screen_stack if isinstance(s, GauntletScreen))
+        assert g.failures == 0 and locked.exists()
+
+
+async def test_force_decrypt_during_the_games(tmp_path, monkeypatch):
+    from notcrypto.app import MasterChoiceScreen
+
+    src, locked = locked_with_master(tmp_path)
+    stub_games(monkeypatch, [None] * 10)
+    app = make_app(start_path=locked)
+    async with app.run_test(size=SIZE) as pilot:
+        await get_to_home(pilot)
+        await wait_for(pilot, lambda: isinstance(app.screen, GameScreen))
+        await enter_master_key(pilot, "swordfish")
+        await wait_for(pilot, lambda: isinstance(app.screen, MasterChoiceScreen), timeout=10)
+        await click_when_ready(pilot, "#mk-force")
+        await wait_for(pilot, lambda: src.exists(), timeout=10)
+        await wait_for(pilot, lambda: isinstance(app.screen, GauntletScreen))
+        await pilot.pause(0.5)
+        assert isinstance(app.screen, GauntletScreen)  # no more games start
+        assert "diary.txt" in str(app.screen.query_one("#g-message", Static).content)
+    assert src.read_bytes() == b"dear diary" and not locked.exists()
+
+
+async def test_wrong_master_key_during_the_games(tmp_path, monkeypatch):
+    from notcrypto.app import MasterKeyScreen
+
+    src, locked = locked_with_master(tmp_path)
+    stub_games(monkeypatch, [None] * 10)
+    app = make_app(start_path=locked)
+    async with app.run_test(size=SIZE) as pilot:
+        await get_to_home(pilot)
+        await wait_for(pilot, lambda: isinstance(app.screen, GameScreen))
+        await enter_master_key(pilot, "nope")
+        msg = app.screen.query_one("#mk-message", Static)
+        await wait_for(pilot, lambda: "Wrong master key" in str(msg.content), timeout=10)
+        assert isinstance(app.screen, MasterKeyScreen)
+
+
+async def test_game_clock_pauses_while_master_key_box_is_open(tmp_path, monkeypatch):
+    src, locked = locked_with_master(tmp_path)
+
+    class Timed(GameScreen):
+        TITLE = "timed"
+        TIME_LIMIT = 0.6
+
+    for gid in GAME_IDS:
+        monkeypatch.setitem(games.GAME_SCREENS, gid, Timed)
+    app = make_app(start_path=locked)
+    async with app.run_test(size=SIZE) as pilot:
+        await get_to_home(pilot)
+        await wait_for(pilot, lambda: isinstance(app.screen, GameScreen))
+        await pilot.press("ctrl+d")
+        await pilot.pause(1.2)   # longer than the game's whole time limit
+        await pilot.press("escape")
+        await wait_for(pilot, lambda: isinstance(app.screen, GameScreen))
+        g = next(s for s in app.screen_stack if isinstance(s, GauntletScreen))
+        assert g.failures == 0

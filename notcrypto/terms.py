@@ -56,7 +56,7 @@ PACK_NAMES = [
     "pinks_that_are_the_same.icc",
     "mystery_melodies_unhelpful.mid",
     "heavy_needle_physics.bin",
-    "198_mines_freshly_buried.map",
+    "50_mines_freshly_buried.map",
     "smug_mascot_hd.png",
     "your_patience.tmp",
 ]

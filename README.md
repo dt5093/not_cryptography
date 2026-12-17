@@ -8,7 +8,7 @@ Lock a file, send the `.annoyed` result to a friend, and watch them suffer throu
 2. **Color by Number**: 800 cells, 10 colors, several of them basically the same color.
 3. **On-Screen Piano**: play a mystery melody from an unhelpful hint. One wrong note and you start over.
 4. **Please Wait**: wait an hour, or drag a heavy, slippery needle to FINISH.
-5. **Minesweeper**: 31×31, 198 mines.
+5. **Minesweeper**: Google rules, 18×14, 50 mines.
 
 The games come in random order. Lose one and you go back one.
 

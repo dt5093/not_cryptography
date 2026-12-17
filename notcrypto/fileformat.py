@@ -127,7 +127,8 @@ def lock_in_place(src: Path, master: dict | None = None) -> Path:
     return dest
 
 
-def unlock_with_master(path: Path, key: str) -> Path:
+def check_master(path: Path, key: str) -> None:
+    """Raise WrongMasterKey unless key is the master key this file was locked with."""
     from notcrypto.masterkey import WrongMasterKey, matches
 
     locked = read_annoyed(path)
@@ -135,4 +136,8 @@ def unlock_with_master(path: Path, key: str) -> Path:
         raise WrongMasterKey("This file was locked without a master key. Only the games can open it.")
     if not matches(key, locked.master):
         raise WrongMasterKey("Wrong master key.")
+
+
+def unlock_with_master(path: Path, key: str) -> Path:
+    check_master(path, key)
     return unlock_file(path, remove_locked=True)

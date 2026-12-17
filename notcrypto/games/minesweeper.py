@@ -1,4 +1,4 @@
-"""Minesweeper: 31x31, 198 mines (20.6%). Expert density, twice the mines, zero mercy."""
+"""Minesweeper, Google rules: 18x14 (Google's Medium board) with 50 mines (~20%, Hard density)."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ NUMBER_COLORS = {1: "#6fa8ff", 2: "#7ee0c3", 3: "#ff6b6b", 4: "#b48cff",
 
 
 class MinesweeperModel:
-    def __init__(self, w: int = 31, h: int = 31, mines: int = 198,
+    def __init__(self, w: int = 18, h: int = 14, mines: int = 50,
                  rng: random.Random | None = None) -> None:
         self.w, self.h, self.mine_count = w, h, mines
         self.rng = rng or random.Random()
@@ -111,9 +111,8 @@ class MinesweeperModel:
         return str(self.count(x, y))
 
 
-# Terminal character cells are about twice as tall as they are wide, so a tile two
-# characters wide comes out square.
-TILE_W = 2
+# Terminal character cells are about twice as tall as they are wide, so a tile that is
+# 2*t characters wide and t rows tall comes out square. t grows with the window.
 HIDDEN = ("#7a6db5", "#6c5fa6")    # raised lavender tiles, Google-style checkerboard
 OPENED = ("#2a2440", "#241f38")    # dug-out squares
 
@@ -122,37 +121,54 @@ class Board(Widget):
     def __init__(self, game: "MinesweeperScreen", **kwargs) -> None:
         super().__init__(**kwargs)
         self.game = game
-        m = game.model
-        self.styles.width = m.w * TILE_W
-        self.styles.height = m.h
+        self.tile = 1
+        self.set_tile(1)
+
+    def set_tile(self, tile: int) -> None:
+        m = self.game.model
+        self.tile = max(1, tile)
+        self.styles.width = m.w * 2 * self.tile
+        self.styles.height = m.h * self.tile
+        self.refresh()
+
+    def _face(self, x: int, y: int) -> tuple[str, str]:
+        """The symbol and style for one square."""
+        m = self.game.model
+        c = m.cell(x, y)
+        odd = (x + y) % 2
+        if c == "hidden":
+            return " ", f"on {HIDDEN[odd]}"
+        if c == "flag":
+            return "⚑", f"bold #ff4d6d on {HIDDEN[odd]}"
+        if c == "mine":
+            bg = "#ff4d6d" if m.exploded == (x, y) else OPENED[odd]
+            return "✹", f"bold #ffd166 on {bg}"
+        if c == "0":
+            return " ", f"on {OPENED[odd]}"
+        return c, f"bold {NUMBER_COLORS[int(c)]} on {OPENED[odd]}"
 
     def render(self) -> Text:
-        m = self.game.model
+        m, t = self.game.model, self.tile
+        width = 2 * t
+        mid_row, mid_col = t // 2, (width - 1) // 2
         text = Text()
         for y in range(m.h):
-            for x in range(m.w):
-                c = m.cell(x, y)
-                odd = (x + y) % 2
-                if c == "hidden":
-                    text.append("  ", f"on {HIDDEN[odd]}")
-                elif c == "flag":
-                    text.append("⚑ ", f"bold #ff4d6d on {HIDDEN[odd]}")
-                elif c == "mine":
-                    bg = "#ff4d6d" if m.exploded == (x, y) else OPENED[odd]
-                    text.append("✹ ", f"bold #ffd166 on {bg}")
-                elif c == "0":
-                    text.append("  ", f"on {OPENED[odd]}")
-                else:
-                    text.append(f"{c} ", f"bold {NUMBER_COLORS[int(c)]} on {OPENED[odd]}")
-            if y < m.h - 1:
-                text.append("\n")
+            faces = [self._face(x, y) for x in range(m.w)]
+            for row in range(t):
+                for symbol, style in faces:
+                    if row == mid_row:
+                        text.append(" " * mid_col + symbol + " " * (width - mid_col - 1), style)
+                    else:
+                        text.append(" " * width, style)
+                if not (y == m.h - 1 and row == t - 1):
+                    text.append("\n")
         return text
 
     def on_mouse_down(self, event: events.MouseDown) -> None:
         offset = event.get_content_offset(self)
         if offset is None:
             return
-        x, y = offset.x // TILE_W, offset.y
+        x, y = offset.x // (2 * self.tile), offset.y // self.tile
         m = self.game.model
         if not (0 <= x < m.w and 0 <= y < m.h):
             return
@@ -167,10 +183,10 @@ class Board(Widget):
 class MinesweeperScreen(GameScreen):
     TITLE = "Minesweeper"
     INSTRUCTIONS = ("Left-click to dig, right-click to flag. Click a number that has enough "
-                    "flags around it to dig the rest. 198 mines. One wrong move and you're out.")
+                    "flags around it to dig the rest. 50 mines. One wrong move and you're out.")
 
     DEFAULT_CSS = """
-    #mine-counter { width: 62; height: 1; color: #ffd166; margin: 1 0 0 0; }
+    #mine-counter { width: auto; height: 1; color: #ffd166; }
     """
 
     def __init__(self, rng: random.Random | None = None, boom_delay: float = 2.0,
@@ -186,6 +202,20 @@ class MinesweeperScreen(GameScreen):
     def on_mount(self) -> None:
         super().on_mount()
         self.update_counter()
+        self.fit_board(self.app.size)
+
+    def on_resize(self, event: events.Resize) -> None:
+        self.fit_board(event.size)
+
+    # Rows used above the board: header (3), instructions (up to 3 plus a gap), counter (1),
+    # and a little breathing room.
+    CHROME_ROWS = 10
+
+    def fit_board(self, size) -> None:
+        m = self.model
+        by_height = (size.height - self.CHROME_ROWS) // m.h
+        by_width = (size.width - 4) // (2 * m.w)
+        self.query_one(Board).set_tile(min(by_height, by_width))
 
     def update_counter(self) -> None:
         self.query_one("#mine-counter", Static).update(f"💣 {self.model.mines_left} mines left")
