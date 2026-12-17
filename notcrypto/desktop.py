@@ -65,9 +65,24 @@ def ask_decrypt(name: str) -> bool:
     return input(f"{text} [y/N] ").strip().lower().startswith("y")
 
 
+# The packaged app keeps private settings in the environment, including the path of a temp
+# folder that is deleted when it exits. A fresh copy must never see them, or it crashes
+# looking for that folder.
+PYI_VARS = ("_PYI_APPLICATION_HOME_DIR", "_PYI_ARCHIVE_FILE", "_PYI_PARENT_PROCESS_LEVEL",
+            "_PYI_SPLASH_IPC", "_MEIPASS2")
+
+
+def clean_env() -> dict[str, str]:
+    return {k: v for k, v in os.environ.items()
+            if not (k.startswith("_PYI") or k.startswith("_MEI"))}
+
+
 def terminal_script(argv: list[str]) -> str:
     """A self-deleting .command script that runs argv in Terminal."""
-    return '#!/bin/sh\nrm -f "$0"\nclear\nexec ' + " ".join(shlex.quote(a) for a in argv) + "\n"
+    return ('#!/bin/sh\nrm -f "$0"\nclear\n'
+            f"unset {' '.join(PYI_VARS)}\n"
+            "PYINSTALLER_RESET_ENVIRONMENT=1 exec "
+            + " ".join(shlex.quote(a) for a in argv) + "\n")
 
 
 def open_in_terminal(args: list[str]) -> None:
@@ -76,7 +91,8 @@ def open_in_terminal(args: list[str]) -> None:
     with os.fdopen(fd, "w") as f:
         f.write(terminal_script(app_command() + args))
     os.chmod(path, 0o755)
-    subprocess.run(["open", "-a", "Terminal", path], check=False)
+    # If Terminal isn't running, it starts with our environment: hand it a clean one.
+    subprocess.run(["open", "-a", "Terminal", path], check=False, env=clean_env())
 
 
 def run_here(start_path: Path | None) -> None:

@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 from notcrypto import desktop
@@ -67,3 +68,25 @@ def test_command_file_quotes_paths(tmp_path):
     script = desktop.terminal_script(["/Applications/NC101.app/x", "/tmp/it's a file.annoyed"])
     assert script.startswith("#!/bin/sh\n")
     assert "'/tmp/it'\"'\"'s a file.annoyed'" in script
+
+
+def test_command_file_resets_packaged_app_settings():
+    script = desktop.terminal_script(["/x/NotCryptography"])
+    assert "PYINSTALLER_RESET_ENVIRONMENT=1" in script
+    assert "unset _PYI_APPLICATION_HOME_DIR" in script
+
+
+def test_open_in_terminal_does_not_leak_settings(monkeypatch, tmp_path):
+    seen = {}
+    monkeypatch.setenv("_PYI_APPLICATION_HOME_DIR", "/tmp/_MEIgone")
+    monkeypatch.setenv("_PYI_ARCHIVE_FILE", "/x")
+    monkeypatch.setenv("_PYI_PARENT_PROCESS_LEVEL", "1")
+    monkeypatch.setenv("KEEP_ME", "yes")
+    monkeypatch.setattr(desktop.tempfile, "mkstemp",
+                        lambda **k: (os.open(tmp_path / "s.command", os.O_WRONLY | os.O_CREAT), str(tmp_path / "s.command")))
+    monkeypatch.setattr(desktop.subprocess, "run",
+                        lambda argv, **k: seen.update(argv=argv, env=k.get("env")))
+    desktop.open_in_terminal([])
+    env = seen["env"]
+    assert env is not None and env["KEEP_ME"] == "yes"
+    assert not [k for k in env if k.startswith("_PYI") or k.startswith("_MEI")]
