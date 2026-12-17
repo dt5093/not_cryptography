@@ -5,3 +5,7 @@ from __future__ import annotations
 from notcrypto.ui.games.base import GameWidget
 
 GAME_WIDGETS: dict[str, type[GameWidget]] = {}
+
+from notcrypto.ui.games.minesweeper import MinesweeperWidget  # noqa: E402
+
+GAME_WIDGETS["minesweeper"] = MinesweeperWidget
