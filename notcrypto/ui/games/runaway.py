@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+import time
 
 from PySide6.QtCore import QEasingCurve, QPoint, QRect, QRectF, Qt, QVariantAnimation
 from PySide6.QtGui import QColor, QFont, QMouseEvent, QPainter, QPaintEvent
@@ -28,6 +29,7 @@ class RunawayArena(QWidget):
         self._anim = QVariantAnimation(self, duration=HOP_MS)
         self._anim.setEasingCurve(QEasingCurve.OutCubic)
         self._anim.valueChanged.connect(self._on_anim)
+        self.clock = time.monotonic
 
     # Grid <-> pixels --------------------------------------------------------
     def _cell(self) -> tuple[float, float]:
@@ -82,9 +84,10 @@ class RunawayArena(QWidget):
         if self.game.is_finished:
             return
         mx, my = self.to_grid(event.position().toPoint())
-        if self.model.near(mx, my):
+        now = self.clock()
+        if self.model.near(mx, my) and not self.model.dizzy(now):
             start = self.shown_rect()
-            self.model.flee(mx, my)
+            self.model.flee(mx, my, now)
             self._anim.stop()
             self._anim.setStartValue(start)
             self._anim.setEndValue(self.button_rect())

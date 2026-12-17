@@ -49,3 +49,39 @@ def test_keyboard_cannot_press_it(qtbot):
         qtbot.keyClick(w, key)
         qtbot.keyClick(w.arena, key)
     assert results == []
+
+
+def hover(arena, pos):
+    """Deliver a real mouse-move event (qtbot.mouseMove can drop repeats offscreen)."""
+    from PySide6.QtCore import QPointF
+    from PySide6.QtGui import QMouseEvent
+    from PySide6.QtWidgets import QApplication
+    p = QPointF(pos)
+    ev = QMouseEvent(QMouseEvent.MouseMove, p, arena.mapToGlobal(p), Qt.NoButton, Qt.NoButton,
+                     Qt.NoModifier)
+    QApplication.sendEvent(arena, ev)
+
+
+def test_catch_it_while_dizzy(qtbot):
+    w = make(qtbot)
+    t = [50.0]
+    w.arena.clock = lambda: t[0]
+    hover(w.arena, w.arena.button_rect().center())  # it teleports
+    t[0] += 0.2
+    landed = w.arena.button_rect()
+    hover(w.arena, landed.center())  # still dizzy: it stays put
+    assert w.arena.button_rect() == landed
+    with qtbot.waitSignal(w.finished, timeout=1000) as sig:
+        qtbot.mouseClick(w.arena, Qt.LeftButton, pos=landed.center())
+    assert sig.args == [True]
+
+
+def test_runs_again_once_the_dizziness_wears_off(qtbot):
+    w = make(qtbot)
+    t = [50.0]
+    w.arena.clock = lambda: t[0]
+    hover(w.arena, w.arena.button_rect().center())
+    t[0] += 0.45
+    landed = w.arena.button_rect()
+    hover(w.arena, landed.center())
+    assert w.arena.button_rect() != landed
