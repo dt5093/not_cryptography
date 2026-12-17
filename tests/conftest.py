@@ -1,5 +1,11 @@
 from __future__ import annotations
 
+import os
+
+# Qt draws into memory during tests: no window pops up, and it works on CI machines.
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+
 from textual.app import App
 
 
