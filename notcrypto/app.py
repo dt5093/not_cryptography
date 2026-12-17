@@ -33,31 +33,7 @@ from notcrypto.terms import DISAGREE_PROMPTS, PACK_NAMES, TERMS_TEXT
 
 MIN_W, MIN_H = 100, 45
 
-BANNER = """\
-╭────────────────────────────────────────────────────────────╮
-│                                                            │
-│      ✿  Welcome to Not-Cryptography 101!  ✿                │
-│                                                            │
-│      Military-grade* file locking, powered by misery.      │
-│      * the military in question is a toddler with a stick  │
-│                                                            │
-╰────────────────────────────────────────────────────────────╯"""
-
-MASCOT = """\
-      ╭───────╮
-      │ ◕   ◕ │   "hiii!! i scramble files :3
-      │   ▿   │    and then i make your friends
-      ╰─┬───┬─╯    play games until they cry"
-        ╵   ╵"""
-
-GAME_NAMES = {
-    "runaway": "Runaway Button",
-    "colorbynumber": "Color by Number",
-    "piano": "On-Screen Piano",
-    "pleasewait": "Please Wait",
-    "minesweeper": "Minesweeper",
-}
-ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"]
+from notcrypto.ui.art import BANNER, GAME_NAMES, MASCOT, ROMAN, key_sheet  # noqa: E402,F401
 
 
 def clean_path(raw: str) -> Path:
@@ -67,18 +43,6 @@ def clean_path(raw: str) -> Path:
         s = s[1:-1]
     s = s.replace("\\ ", " ")
     return Path(s).expanduser()
-
-
-def key_sheet(settings: EnigmaSettings) -> str:
-    plugs = "  ".join(f"{a:02X}/{b:02X}" for a, b in settings.plugboard[:8])
-    more = len(settings.plugboard) - 8
-    return (
-        "── DAILY KEY SHEET (keep secret, or don't, it's in the file) ──\n"
-        f"Walzenlage (rotors):      {' '.join(ROMAN[r] for r in settings.rotors)}\n"
-        f"Ringstellung (rings):     {' '.join(f'{r:02X}' for r in settings.rings)}\n"
-        f"Grundstellung (start):    {' '.join(f'{p:02X}' for p in settings.positions)}\n"
-        f"Steckerverbindungen:      {plugs}  … +{more} more"
-    )
 
 
 class TooSmallScreen(ModalScreen[None]):
