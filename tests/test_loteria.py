@@ -20,6 +20,26 @@ def test_deck_leaves_out_the_two_stereotype_cards():
     assert {"El Gallo", "La Sirena", "La Luna", "El Alacrán", "La Rana"} <= names
 
 
+def test_cards_carry_the_traditional_numbers_in_order():
+    assert [c.number for c in CARDS] == list(range(1, 55))
+    by_name = {c.name: c.number for c in CARDS}
+    assert by_name["El Gallo"] == 1 and by_name["El Diablito"] == 2
+    assert by_name["El Camarón"] == 30 and by_name["La Calavera"] == 42
+    assert by_name["La Rana"] == 54
+    # the two swapped cards take the numbers of the ones they replace
+    assert by_name["El Elote"] == 26 and by_name["La Piñata"] == 38
+
+
+def test_every_card_has_its_own_bold_background():
+    import re
+    for c in CARDS:
+        assert re.fullmatch(r"#[0-9a-f]{6}", c.color), c
+    assert len({c.color for c in CARDS}) >= 6
+    by_name = {c.name: c.color for c in CARDS}
+    assert by_name["El Camarón"] == by_name["La Sandía"]      # both yellow, like the classic deck
+    assert by_name["La Luna"] != by_name["La Calavera"]
+
+
 # The board ---------------------------------------------------------------------
 
 def test_board_is_5_high_4_across_of_different_cards():

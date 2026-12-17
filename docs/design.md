@@ -89,7 +89,7 @@ sends you back one game**, or to the first game's restart if you're on game one.
    clicking a number with enough flags digs the rest. Guessing will sometimes be
    needed. Hitting a mine fails.
 
-6. **Lotería:** a 54-card deck (our own emoji pictures; El Negrito and El Apache are
+6. **Lotería:** a 54-card deck in printed-card style: traditional numbers, a bold color per card, names in capitals (our own emoji pictures; El Negrito and El Apache are
    swapped for El Elote and La Piñata) and your 5-high by 4-across tabla. A card is
    called every 3 s with a riddle line. Click it on your tabla before the next call or
    you lose. Any row, column or the four corners wins once you press ¡Lotería!; pressing

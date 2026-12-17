@@ -6,11 +6,12 @@ from __future__ import annotations
 import random
 
 from PySide6.QtCore import QPointF, QRect, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QMouseEvent, QPainter, QPaintEvent, QPen
+from PySide6.QtGui import (QColor, QFont, QFontMetrics, QMouseEvent, QPainter, QPaintEvent,
+                           QPen)
 from PySide6.QtWidgets import (QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout,
                                QWidget)
 
-from notcrypto.games.loteria import CARDS, COLS, ROWS, Board, LoteriaGame, Opponent
+from notcrypto.games.loteria import CARDS, COLS, ROWS, Board, Card, LoteriaGame, Opponent
 from notcrypto.ui.games.base import GameWidget
 from notcrypto.ui.theme import COLORS
 
@@ -70,26 +71,86 @@ class Tabla(QWidget):
         p.end()
 
 
+def name_font_for(card: Card, rect: QRect, base: QFont) -> tuple[QFont, str]:
+    """The card's name in capitals, bold, shrunk until it fits across the card."""
+    text = card.name.upper()
+    f = QFont(base)
+    f.setBold(True)
+    px = max(7, min(14, rect.width() // 7))
+    while True:
+        f.setPixelSize(px)
+        if QFontMetrics(f).horizontalAdvance(text) <= rect.width() - 8 or px <= 6:
+            return f, text
+        px -= 1
+
+
 def paint_card(p: QPainter, rect: QRect, card_index: int, marked: bool, base: QFont) -> None:
+    """A printed-card look: white card stock, a bold colored panel in a thin black frame,
+    the number in the corner, our picture, and the name in capitals along the bottom."""
     card = CARDS[card_index]
-    p.setPen(QPen(QColor(COLORS["ink"]), 2))
-    p.setBrush(QColor(CARD_BG))
-    p.drawRoundedRect(rect, 6, 6)
-    name_h = max(12, rect.height() // 5)
-    art = rect.adjusted(2, 2, -2, -name_h)
-    p.setFont(_emoji_font(base, int(min(art.width(), art.height()) * 0.62)))
+    ink = QColor(COLORS["ink"])
+    p.setPen(QPen(ink, 1.5))
+    p.setBrush(QColor("#ffffff"))
+    p.drawRoundedRect(rect, 5, 5)
+    m = max(3, rect.width() // 14)
+    panel = rect.adjusted(m, m, -m, -m)
+    p.setPen(QPen(ink, 1.2))
+    p.setBrush(QColor(card.color))
+    p.drawRect(panel)
+
+    num = QFont(base)
+    num.setBold(True)
+    num.setPixelSize(max(8, panel.width() // 8))
+    p.setFont(num)
+    p.setPen(ink)
+    p.drawText(panel.adjusted(3, 1, 0, 0), Qt.AlignLeft | Qt.AlignTop, str(card.number))
+
+    name_font, name = name_font_for(card, panel, base)
+    name_h = QFontMetrics(name_font).height() + 2
+    art = panel.adjusted(2, name_h // 2 + 2, -2, -name_h - 1)
+    p.setFont(_emoji_font(base, int(min(art.width(), art.height()) * 0.72)))
     p.drawText(art, Qt.AlignCenter, card.picture)
-    name_font = _emoji_font(base, max(9, min(13, rect.width() // 9)))
-    name_font.setBold(True)
     p.setFont(name_font)
-    p.setPen(QColor(COLORS["ink"]))
-    p.drawText(QRect(rect.left(), rect.bottom() - name_h, rect.width(), name_h - 2),
-               Qt.AlignCenter, card.name)
+    p.setPen(ink)
+    p.drawText(QRect(panel.left(), panel.bottom() - name_h, panel.width(), name_h),
+               Qt.AlignCenter, name)
+
     if marked:
         p.setPen(Qt.NoPen)
         p.setBrush(QColor(BEAN))
         r = min(rect.width(), rect.height()) * 0.17
         p.drawEllipse(QPointF(rect.center()), r * 1.25, r)
+
+
+class CardView(QWidget):
+    """The caller's card, drawn big in the same printed-card style."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.card_index: int | None = None
+        self.setFixedSize(150, 200)
+
+    def show_card(self, card_index: int | None) -> None:
+        self.card_index = card_index
+        self.update()
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        rect = self.rect().adjusted(1, 1, -1, -1)
+        if self.card_index is None:   # face down while shuffling
+            p.setPen(QPen(QColor(COLORS["ink"]), 2))
+            p.setBrush(QColor(COLORS["red"]))
+            p.drawRoundedRect(rect, 8, 8)
+            f = QFont(self.font())
+            f.setBold(True)
+            f.setPixelSize(22)
+            p.setFont(f)
+            p.setPen(QColor("#ffffff"))
+            p.drawText(rect, Qt.AlignCenter, "LOTERÍA")
+        else:
+            paint_card(p, rect, self.card_index, False, self.font())
+        p.end()
 
 
 class NeighborPanel(QWidget):
@@ -166,11 +227,8 @@ class LoteriaWidget(GameWidget):
         caller.setSpacing(6)
         self.round_label = QLabel(objectName="loteria-round", alignment=Qt.AlignCenter)
         caller.addWidget(self.round_label)
-        self.picture = QLabel(objectName="loteria-picture", alignment=Qt.AlignCenter)
-        self.picture.setStyleSheet(f"background: {CARD_BG}; border: 3px solid {COLORS['ink']};"
-                                   " border-radius: 10px; font-size: 64px;")
-        self.picture.setFixedSize(150, 150)
-        caller.addWidget(self.picture, 0, Qt.AlignHCenter)
+        self.caller_card = CardView()
+        caller.addWidget(self.caller_card, 0, Qt.AlignHCenter)
         self.name = QLabel(objectName="loteria-name", alignment=Qt.AlignCenter)
         self.name.setStyleSheet(f"color: {COLORS['butter']}; font-size: 20px; font-weight: 800;")
         caller.addWidget(self.name)
@@ -206,13 +264,12 @@ class LoteriaWidget(GameWidget):
     def refresh(self) -> None:
         g = self.game
         self.round_label.setText(f"Round {g.round}  ·  call {len(g.called)}")
+        self.caller_card.show_card(g.current)
         if g.current is None:
-            self.picture.setText("🂠")
             self.name.setText("Shuffling…")
             self.riddle.setText("")
         else:
             card = CARDS[g.current]
-            self.picture.setText(card.picture)
             self.name.setText(card.name)
             self.riddle.setText(card.riddle)
         self.tabla.update()

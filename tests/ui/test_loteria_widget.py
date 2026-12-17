@@ -163,3 +163,23 @@ def test_fits_the_smallest_window(qtbot):
         assert p.isVisible() and p.height() >= 90
     shout = w.findChild(QPushButton, "loteria-shout")
     assert w.rect().contains(shout.mapTo(w, shout.rect().bottomRight()))
+
+
+def test_the_caller_shows_the_called_card_as_a_card(qtbot):
+    w = make(qtbot)
+    assert w.caller_card.card_index is None
+    first_call(w)
+    assert w.caller_card.card_index == w.game.current
+    assert w.caller_card.height() > w.caller_card.width()   # a playing-card shape
+
+
+def test_card_labels_are_capitals_that_fit(qtbot):
+    from PySide6.QtCore import QRect
+    from PySide6.QtGui import QFont
+    from notcrypto.ui.games.loteria import name_font_for
+    for card in CARDS:
+        rect = QRect(0, 0, 70, 90)
+        font, text = name_font_for(card, rect, QFont())
+        assert text == card.name.upper()
+        from PySide6.QtGui import QFontMetrics
+        assert QFontMetrics(font).horizontalAdvance(text) <= rect.width() - 8, card.name
