@@ -174,12 +174,18 @@ def test_the_caller_shows_the_called_card_as_a_card(qtbot):
 
 
 def test_card_labels_are_capitals_that_fit(qtbot):
+    """Every name fits across a small card, even in a wide font like Windows' default
+    (simulated here with extra letter spacing)."""
     from PySide6.QtCore import QRect
-    from PySide6.QtGui import QFont
+    from PySide6.QtGui import QFont, QFontMetrics
     from notcrypto.ui.games.loteria import name_font_for
-    for card in CARDS:
-        rect = QRect(0, 0, 70, 90)
-        font, text = name_font_for(card, rect, QFont())
-        assert text == card.name.upper()
-        from PySide6.QtGui import QFontMetrics
-        assert QFontMetrics(font).horizontalAdvance(text) <= rect.width() - 8, card.name
+    wide = QFont()
+    wide.setLetterSpacing(QFont.AbsoluteSpacing, 2.0)
+    for base in (QFont(), wide):
+        for card in CARDS:
+            rect = QRect(0, 0, 70, 90)
+            font, text, squeeze = name_font_for(card, rect, base)
+            assert text == card.name.upper()
+            assert 0.6 <= squeeze <= 1.0, card.name
+            width = QFontMetrics(font).horizontalAdvance(text) * squeeze
+            assert width <= rect.width() - 8, card.name

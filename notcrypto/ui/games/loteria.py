@@ -71,16 +71,27 @@ class Tabla(QWidget):
         p.end()
 
 
-def name_font_for(card: Card, rect: QRect, base: QFont) -> tuple[QFont, str]:
-    """The card's name in capitals, bold, shrunk until it fits across the card."""
+NAME_MIN_PX = 7
+NAME_MIN_SQUEEZE = 0.6
+
+
+def name_font_for(card: Card, rect: QRect, base: QFont) -> tuple[QFont, str, float]:
+    """The card's name in capitals, bold, shrunk until it fits across the card. If even the
+    smallest readable size is too wide (fonts on Windows run wider), it also returns a
+    sideways squeeze (1.0 = none) to draw it with."""
     text = card.name.upper()
+    room = rect.width() - 8
     f = QFont(base)
     f.setBold(True)
-    px = max(7, min(14, rect.width() // 7))
+    px = max(NAME_MIN_PX, min(14, rect.width() // 7))
     while True:
         f.setPixelSize(px)
-        if QFontMetrics(f).horizontalAdvance(text) <= rect.width() - 8 or px <= 6:
-            return f, text
+        width = QFontMetrics(f).horizontalAdvance(text)
+        if width <= room:
+            return f, text, 1.0
+        squeeze = room / width
+        if px <= NAME_MIN_PX and squeeze >= NAME_MIN_SQUEEZE or px <= 5:
+            return f, text, max(NAME_MIN_SQUEEZE, squeeze)
         px -= 1
 
 
@@ -105,15 +116,19 @@ def paint_card(p: QPainter, rect: QRect, card_index: int, marked: bool, base: QF
     p.setPen(ink)
     p.drawText(panel.adjusted(3, 1, 0, 0), Qt.AlignLeft | Qt.AlignTop, str(card.number))
 
-    name_font, name = name_font_for(card, panel, base)
+    name_font, name, squeeze = name_font_for(card, panel, base)
     name_h = QFontMetrics(name_font).height() + 2
     art = panel.adjusted(2, name_h // 2 + 2, -2, -name_h - 1)
     p.setFont(_emoji_font(base, int(min(art.width(), art.height()) * 0.72)))
     p.drawText(art, Qt.AlignCenter, card.picture)
     p.setFont(name_font)
     p.setPen(ink)
-    p.drawText(QRect(panel.left(), panel.bottom() - name_h, panel.width(), name_h),
-               Qt.AlignCenter, name)
+    p.save()
+    p.translate(panel.center().x(), panel.bottom() - name_h)
+    p.scale(squeeze, 1.0)
+    wide = panel.width() / squeeze
+    p.drawText(QRectF(-wide / 2, 0, wide, name_h), Qt.AlignCenter, name)
+    p.restore()
 
     if marked:
         p.setPen(Qt.NoPen)
