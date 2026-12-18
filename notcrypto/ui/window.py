@@ -192,9 +192,11 @@ class MainWindow(QMainWindow):
                 dialog.accept()
                 gauntlet.force_finish(out)
             else:
+                audio.play_sound("unlocked")
                 dialog.show_message("Unlocked, no games needed.", out)
 
         def failed(e: Exception) -> None:
+            audio.play_sound("error")
             dialog.show_message(f"Couldn't unlock it: {getattr(e, 'strerror', None) or e}")
 
         run_in_thread(lambda: unlock_with_master(path, key), done, failed)

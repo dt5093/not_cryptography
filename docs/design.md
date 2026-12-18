@@ -109,6 +109,10 @@ sends you back one game**, or to the first game's restart if you're on game one.
 - One sound stream mixes music and effects (`notcrypto/audio.py`), so a note never cuts the music
   off. Track switches crossfade and volume changes fade over a quarter second.
 - The speaker button in the top-right corner, or M anywhere, mutes everything; saved in `config.json`.
+- Sound effects are synthesized in `notcrypto/sounds.py`, 24 in all: buttons, screen changes and
+  pop-ups; winning and losing; and Minesweeper, Color by Number, Please Wait and Lotería. Safe
+  Cracker and the piano keep only their own sounds. Frequent sounds stay short and quiet, and the
+  same one never starts twice within 50 ms, so dragging doesn't buzz.
 - No sound device means silence, never an error.
 
 - The Lotería caller speaks over the music, which dips to a quarter while he talks.

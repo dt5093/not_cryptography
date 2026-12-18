@@ -156,6 +156,7 @@ class GauntletPage(QWidget):
             return
         lost_name = GAME_NAMES.get(self.gauntlet.current, "that")
         self._drop_game()
+        audio.play_sound("win" if won else "lose")
         if won:
             self.gauntlet.win()
             message = "Nice. Don't get cocky."
@@ -181,6 +182,7 @@ class GauntletPage(QWidget):
 
     def _finished(self, message: str, out: Path | None = None) -> None:
         self.running = False
+        audio.play_sound("unlocked" if out else "error")
         self.message.setText(message)
         self.lobby.where.show_path(out)
         self.lobby.show_next("", "Open" if out else "Stuck")
@@ -211,6 +213,7 @@ class GauntletPage(QWidget):
 
     def notice(self, text: str) -> None:
         """Show a message even while a game is on screen."""
+        audio.play_sound("notice")
         self.message.setText(text)
         self.notice_label.setText(text)
         self._place_notice()

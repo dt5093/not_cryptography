@@ -13,7 +13,7 @@ def self_test() -> int:
     from PySide6.QtGui import QImage
     from PySide6.QtWidgets import QApplication
 
-    from notcrypto import audio
+    from notcrypto import audio, sounds
     from notcrypto.fileformat import lock_file, unlock_file
     from notcrypto.games.loteria import CARDS
     from notcrypto.games.piano import KEYMAP
@@ -28,6 +28,8 @@ def self_test() -> int:
         assert len(audio.load_track(track)) > 0, f"missing music: {track}"
     for note in KEYMAP.values():
         assert len(audio.load_note(note)) > 0, f"missing piano note: {note}"
+    for sound in sounds.SOUNDS:
+        assert len(sounds.render(sound)) > 0, f"broken sound: {sound}"
     for number in range(1, audio.SHOUT + 1):
         assert len(audio.load_call(number)) > 0, f"missing call: {number}"
     with tempfile.TemporaryDirectory() as tmp:

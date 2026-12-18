@@ -8,6 +8,7 @@ from PySide6.QtCore import QPoint, QRect, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QKeyEvent, QMouseEvent, QPainter, QPaintEvent, QPen
 from PySide6.QtWidgets import QAbstractButton, QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
 
+from notcrypto import audio
 from notcrypto.games.colorbynumber import PALETTE, PICTURES, UNPAINTED, ColorByNumberModel
 from notcrypto.ui.games.base import GameWidget
 from notcrypto.ui.theme import COLORS, text_font
@@ -74,11 +75,15 @@ class PaintGrid(QWidget):
 
     def _paint_line(self, end: tuple[int, int]) -> None:
         start = self._last or end
+        cells, color, changed = self.game.model.cells, self.game.selected, False
         steps = max(abs(end[0] - start[0]), abs(end[1] - start[1]), 1)
         for i in range(steps + 1):
             x = round(start[0] + (end[0] - start[0]) * i / steps)
             y = round(start[1] + (end[1] - start[1]) * i / steps)
-            self.game.model.paint(x, y, self.game.selected)
+            changed = changed or cells[y][x] != color
+            self.game.model.paint(x, y, color)
+        if changed:
+            audio.play_sound("erase" if color == UNPAINTED else "paint")
         self._last = end
         self.update()
 
@@ -168,7 +173,7 @@ class ColorByNumberWidget(GameWidget):
         self.swatches: list[Swatch] = []
         for i, color in enumerate(PALETTE):
             b = Swatch(i, color)
-            b.clicked.connect(lambda _=False, i=i: self.select(i))
+            b.clicked.connect(lambda _=False, i=i: self.pick(i))
             self.swatches.append(b)
             row.addWidget(b)
         row.addStretch(1)
@@ -194,6 +199,11 @@ class ColorByNumberWidget(GameWidget):
             b.set_chosen(i == index)
         self.eraser.set_chosen(index == UNPAINTED)
 
+    def pick(self, index: int) -> None:
+        """You chose a color, by swatch or key (the Eraser button makes its own click)."""
+        audio.play_sound("tick")
+        self.select(index)
+
     def showEvent(self, event) -> None:
         super().showEvent(event)
         self.setFocus()
@@ -201,9 +211,9 @@ class ColorByNumberWidget(GameWidget):
     def keyPressEvent(self, event: QKeyEvent) -> None:
         plain = not event.modifiers() & (Qt.ControlModifier | Qt.MetaModifier)
         if plain and event.text().isdigit():
-            self.select(int(event.text()))
+            self.pick(int(event.text()))
         elif plain and event.text().lower() == "e":
-            self.select(UNPAINTED)
+            self.pick(UNPAINTED)
         else:
             super().keyPressEvent(event)
 

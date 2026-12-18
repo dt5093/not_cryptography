@@ -359,6 +359,7 @@ class LoteriaWidget(GameWidget):
         if len(self.game.called) > 1:
             self.message.hide()
         self.refresh()
+        audio.play_sound("flip")
         audio.call_card(CARDS[self.game.current].number)
 
     def _neighbor_wins(self, o: Opponent) -> None:
@@ -367,6 +368,7 @@ class LoteriaWidget(GameWidget):
 
     def _new_round(self, text: str) -> None:
         self.game.new_round()
+        audio.play_sound("shuffle")
         self._since_call = CALL_SECONDS - FIRST_CALL_SECONDS
         self._say(text)
         self.refresh()
@@ -374,7 +376,11 @@ class LoteriaWidget(GameWidget):
     def mark(self, row: int, col: int) -> None:
         if self.is_finished:
             return
-        if self.game.mark(row, col):
+        had_bean = (row, col) in self.game.you.marked
+        if not self.game.mark(row, col):
+            audio.play_sound("nope")
+        elif not had_bean:
+            audio.play_sound("bean")
             self.tabla.update()
 
     def shout(self) -> None:

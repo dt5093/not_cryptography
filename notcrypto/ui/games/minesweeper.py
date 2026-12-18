@@ -8,6 +8,7 @@ from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPaintEvent, QPen
 from PySide6.QtWidgets import QSizePolicy, QVBoxLayout, QWidget
 
+from notcrypto import audio
 from notcrypto.games.minesweeper import NUMBER_COLORS, MinesweeperModel
 from notcrypto.ui.games.base import GameWidget
 from notcrypto.ui.theme import COLORS, display_font
@@ -16,6 +17,7 @@ HIDDEN = ("#44554e", "#3d4d47")
 HIDDEN_TOP = ("#5a6d65", "#53655d")   # a lighter top edge, so hidden tiles look raised
 OPENED = ("#1a2320", "#161e1b")
 GAP = 2
+PATCH = 5      # opening at least this many squares at once sounds like a patch
 
 
 class MineBoard(QWidget):
@@ -104,10 +106,21 @@ class MineBoard(QWidget):
             return
         flag = event.button() == Qt.RightButton or (
             event.button() == Qt.LeftButton and event.modifiers() & Qt.ControlModifier)
+        m = self.game.model
         if flag:
-            self.game.model.toggle_flag(*cell)
-        elif event.button() == Qt.LeftButton:
-            self.game.handle_result(self.game.model.reveal(*cell))
+            before = m.mines_left
+            m.toggle_flag(*cell)
+            if m.mines_left != before:
+                audio.play_sound("flag" if m.mines_left < before else "unflag")
+        elif event.button() == Qt.LeftButton and m.exploded is None:
+            before = sum(map(sum, m.revealed))
+            result = m.reveal(*cell)
+            opened = sum(map(sum, m.revealed)) - before
+            if result == "boom":
+                audio.play_sound("boom")
+            elif opened:
+                audio.play_sound("patch" if opened >= PATCH else "dig")
+            self.game.handle_result(result)
         self.update()
         self.game.update_counter()
 

@@ -12,6 +12,7 @@ from PySide6.QtGui import QColor, QImage, QPainter, QPen, QTextOption
 from PySide6.QtWidgets import (QLabel, QPushButton, QSizePolicy, QStackedWidget, QTextEdit,
                                QVBoxLayout, QWidget)
 
+from notcrypto import audio
 from notcrypto.ui import motion
 from notcrypto.ui.icons import draw_icon
 from notcrypto.ui.theme import COLORS, HAIRLINE, display_font, mono_font, text_font
@@ -90,6 +91,7 @@ class Button(QPushButton):
         self.setCursor(Qt.PointingHandCursor)
         self.setSizePolicy(QSizePolicy.Minimum, QSizePolicy.Fixed)
         self._ring = self._chosen = False
+        self.clicked.connect(lambda: audio.play_sound("press"))
         self._glow = QVariantAnimation(self, startValue=0.0, endValue=1.0, duration=150)
         self._glow.valueChanged.connect(lambda _v: self.update())
 
@@ -510,6 +512,8 @@ class FadeStack(QStackedWidget):
         self.setCurrentWidget(widget)
         if picture is not None:
             self.fade.start(picture)
+        if self.isVisible():
+            audio.play_sound("turn")
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)

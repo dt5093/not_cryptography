@@ -9,6 +9,7 @@ from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (QDialog, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout,
                                QWidget)
 
+from notcrypto import audio
 from notcrypto.desktop import DECRYPT_BUTTON, POPUP_TEXT, TITLE, clean_path
 from notcrypto.fileformat import CorruptFileError, check_master
 from notcrypto.masterkey import WrongMasterKey, load_fingerprint, set_master_key
@@ -56,6 +57,10 @@ class MasterChoiceDialog(QDialog):
         lay.addLayout(row)
         self.skip.clicked.connect(lambda: self._pick("skip"))
         self.force.clicked.connect(lambda: self._pick("force"))
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        audio.play_sound("ready")
 
     def _pick(self, choice: str) -> None:
         self.accept()
@@ -125,6 +130,10 @@ class MasterKeyDialog(QDialog):
         self.where = PathBox()
         lay.addWidget(self.where)
 
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        audio.play_sound("notice")
+
     def show_message(self, text: str, path: Path | None = None) -> None:
         self.message.setText(text)
         self.where.show_path(path)
@@ -138,13 +147,16 @@ class MasterKeyDialog(QDialog):
     def _save(self) -> None:
         new = self.new_key.text()
         if new != self.confirm_key.text():
+            audio.play_sound("error")
             self.show_message("Those don't match. Try again.")
             return
         try:
             set_master_key(new)
         except (ValueError, OSError) as e:
+            audio.play_sound("error")
             self.show_message(str(e))
             return
+        audio.play_sound("locked")
         self.show_message("Saved. Files you lock from now on will open with this key. Esc to close.")
 
     def _target(self) -> Path:
@@ -161,6 +173,7 @@ class MasterKeyDialog(QDialog):
 
     def _rejected(self, e: Exception) -> None:
         self.unlock.setEnabled(True)
+        audio.play_sound("error")
         if isinstance(e, (WrongMasterKey, CorruptFileError)):
             self.show_message(str(e))
         else:
@@ -216,6 +229,10 @@ class DecryptDialog(QDialog):
         col.addLayout(buttons)
         self.yes.clicked.connect(self.accept)
         self.no.clicked.connect(self.reject)
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        audio.play_sound("notice")
 
 
 def ask_decrypt(parent: QWidget | None, name: str) -> bool:

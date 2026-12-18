@@ -8,6 +8,7 @@ from PySide6.QtCore import QPointF, QRect, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPaintEvent, QPen
 from PySide6.QtWidgets import QSizePolicy, QVBoxLayout, QWidget
 
+from notcrypto import audio
 from notcrypto.games.pleasewait import NeedleModel
 from notcrypto.ui.games.base import GameWidget, format_seconds
 from notcrypto.ui.theme import COLORS, mono_font, text_font
@@ -76,6 +77,7 @@ class NeedleTrack(QWidget):
             return
         if self.needle_rect().adjusted(-6, -6, 6, 6).contains(event.position().toPoint()):
             self.game.model.grab()
+            audio.play_sound("grab")
             self._last_move = monotonic()
             self.update()
 
@@ -84,8 +86,17 @@ class NeedleTrack(QWidget):
         if not m.held or self.game.is_finished:
             return
         now = monotonic()
-        m.drag_to(self.frac_at(event.position().x()), now - self._last_move)
+        self.drag(self.frac_at(event.position().x()), now - self._last_move)
         self._last_move = now
+
+    def drag(self, frac: float, dt: float) -> None:
+        m = self.game.model
+        before = int(m.pos * 100)
+        m.drag_to(frac, dt)
+        if not m.held:
+            audio.play_sound("slip")
+        elif int(m.pos * 100) > before:
+            audio.play_sound("ratchet")      # one click for every percent you gain
         if m.finished:
             self.game.win()
         elif not m.held:

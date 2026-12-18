@@ -10,6 +10,7 @@ from PySide6.QtGui import QColor, QDragEnterEvent, QDropEvent, QPainter, QPen, Q
 from PySide6.QtWidgets import (QFileDialog, QFrame, QLabel, QProgressBar, QTextBrowser,
                                QVBoxLayout)
 
+from notcrypto import audio
 from notcrypto.fileformat import CorruptFileError, lock_in_place, read_annoyed
 from notcrypto.masterkey import load_fingerprint
 from notcrypto.terms import DISAGREE_PROMPTS, PACK_NAMES, TERMS_TEXT
@@ -54,7 +55,8 @@ class TermsPage(VaultScreen):
 
     def _check_scroll(self, *_args) -> None:
         bar = self.text.verticalScrollBar()
-        if self.isVisible() and bar.value() >= bar.maximum():
+        if self.isVisible() and bar.value() >= bar.maximum() and not self.agree.isEnabled():
+            audio.play_sound("ready")
             self.agree.setEnabled(True)
             self.nag.setText("Thank you for reading every word.")
 
@@ -105,6 +107,7 @@ class DownloadPage(VaultScreen):
 
     def start(self) -> None:
         self._t0 = monotonic()
+        self._packs_heard = 0
         self._timer.start()
         self._tick()
 
@@ -112,6 +115,9 @@ class DownloadPage(VaultScreen):
         elapsed = monotonic() - self._t0
         progress = min(99.0, elapsed / self.run_s * 99)
         done_packs = min(len(PACK_NAMES), int(progress / 99 * len(PACK_NAMES)))
+        if done_packs > self._packs_heard:
+            self._packs_heard = done_packs
+            audio.play_sound("tick")
         self.bar.setValue(int(progress))
         self.percent.setText(f"{int(progress)}%")
         self.log.setText("\n".join(f"{p}" for p in PACK_NAMES[:done_packs]))
@@ -122,6 +128,7 @@ class DownloadPage(VaultScreen):
         else:
             self._timer.stop()
             self.bar.setValue(100)
+            audio.play_sound("ready")
             self.done.emit()
 
 
@@ -277,6 +284,7 @@ class LockPage(_FilePage):
     def choose(self, path: Path) -> None:
         self.keysheet.hide()
         if not path.is_file():
+            audio.play_sound("error")
             self.show_message("Can't find a file there. (Folders don't count.)", path)
             return
         self.show_message("Spinning the rotors…")
@@ -289,12 +297,14 @@ class LockPage(_FilePage):
 
     def _done(self, result) -> None:
         dest, settings = result
+        audio.play_sound("locked")
         self.show_message(f"Locked. Your file is now {short_name(dest.name)}. "
                           "(The original was replaced. Hope you meant that.)", dest)
         self.keysheet.setText(key_sheet(settings))
         self.keysheet.show()
 
     def _failed(self, e: Exception) -> None:
+        audio.play_sound("error")
         self.show_message(f"Couldn't lock it: {getattr(e, 'strerror', None) or e}")
 
 
@@ -315,4 +325,5 @@ class UnlockPage(_FilePage):
         self.start_gauntlet.emit(path)
 
     def _failed(self, e: Exception) -> None:
+        audio.play_sound("error")
         self.show_message(str(e) if isinstance(e, CorruptFileError) else f"Couldn't open it: {e}")

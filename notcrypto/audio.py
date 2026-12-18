@@ -13,13 +13,17 @@ import sys
 import threading
 import wave
 from pathlib import Path
+from time import monotonic
 
 import numpy as np
+
+from notcrypto import sounds
 
 SAMPLE_RATE = 22_050
 MUSIC_RMS = 0.07     # every track is scaled to about this loudness, under the effects
 FADE_SECONDS = 0.25  # level changes and track switches fade over this long
 EFFECT_GAIN = 0.3
+REPEAT_SECONDS = 0.05  # the same effect never starts more often than this
 VOICE_DUCK = 0.25    # the music dips to this much of its volume while the caller speaks
 SHOUT = 55           # his "¡Lotería!"; clips 1-54 are the cards
 
@@ -120,6 +124,7 @@ _mixer = Mixer()
 _stream = None
 _disabled = False
 _cache: dict[str, np.ndarray] = {}
+_last_played: dict[str, float] = {}
 
 
 def _load_backend():
@@ -214,6 +219,19 @@ def play_tone(freq: float, duration: float = 0.3, volume: float = 1.0) -> None:
         wave_[-fade:] *= ramp[::-1]
     if _ensure_stream():
         _mixer.add_effect(wave_)
+
+
+def play_sound(name: str) -> None:
+    """One of the effects in notcrypto.sounds, like "press" or "boom"."""
+    now = monotonic()
+    if now - _last_played.get(name, -1.0) < REPEAT_SECONDS:
+        return
+    _last_played[name] = now
+    key = f"sound {name}"
+    if key not in _cache:
+        _cache[key] = sounds.render(name)
+    if _ensure_stream():
+        _mixer.add_effect(_cache[key])
 
 
 def play_note(note: str) -> None:

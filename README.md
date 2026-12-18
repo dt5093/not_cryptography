@@ -93,6 +93,8 @@ Press **M** (or the speaker button in the corner) to mute; NC101 remembers.
 - The Lotería caller: every card is called out loud by "Alex", a voice from
   [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0), recorded once into
   `assets/loteria/calls/`. The music dips while he talks, and mute silences him too.
+- Sound effects (clicks, bolts, flags, beans, the boom): made from scratch in code
+  (`notcrypto/sounds.py`), so there are no recordings to credit
 
 Both CC0 tracks are converted to mono 22 kHz WAV in `assets/music/`. Credit isn't required for
 CC0, but they earned it.
