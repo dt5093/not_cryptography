@@ -44,6 +44,10 @@ Run `python notcrypto.py` (or `python notcrypto.py path/to/file.annoyed`).
 2. **Terms & Conditions:** shown on every launch. Long and unhinged. The Agree
    button stays disabled until you scroll to the bottom. "I do not agree" asks
    "are you sure?" a few times, then counts as agreeing anyway.
+   Then a **reading quiz**: three random questions from `notcrypto/quiz.py`, all answered in the
+   terms. Miss any and you're back at the top of the terms, with different questions next time. It
+   never says which one you missed. Ctrl+D skips it with the master key: this computer's, or the
+   one on the locked file you opened.
 3. **"Downloading game packs…":** a fake, purely cosmetic progress screen with
    silly pack names that stalls at 99% for a few seconds.
 4. **Lock flow:** pick a file. The machine is set up randomly, the file is run

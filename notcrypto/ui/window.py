@@ -12,9 +12,10 @@ from PySide6.QtWidgets import QApplication, QMainWindow, QWidget
 
 from notcrypto import audio
 from notcrypto.fileformat import unlock_with_master
-from notcrypto.ui.dialogs import MasterKeyDialog, ask_decrypt
+from notcrypto.masterkey import load_fingerprint
+from notcrypto.ui.dialogs import MasterKeyDialog, SkipQuizDialog, ask_decrypt
 from notcrypto.ui.gauntlet import GauntletPage
-from notcrypto.ui.pages import DownloadPage, HomePage, LockPage, TermsPage, UnlockPage
+from notcrypto.ui.pages import DownloadPage, HomePage, LockPage, QuizPage, TermsPage, UnlockPage
 from notcrypto.ui.theme import icon_path
 from notcrypto.ui.vault import Button, FadeStack, short_name
 from notcrypto.ui.worker import run_in_thread
@@ -33,12 +34,13 @@ class MainWindow(QMainWindow):
         self.resize(*DEFAULT_SIZE)
         self.pending_path = start_path
         self.ready = False
-        self.master_dialog: MasterKeyDialog | None = None
+        self.master_dialog: MasterKeyDialog | SkipQuizDialog | None = None
 
         self.stack = FadeStack()
         self.setCentralWidget(self.stack)
         self._pages: dict[str, QWidget] = {
             "terms": TermsPage(),
+            "quiz": QuizPage(),
             "download": DownloadPage(fast),
             "home": HomePage(),
             "lock": LockPage(),
@@ -50,6 +52,8 @@ class MainWindow(QMainWindow):
 
         terms, download, home = self.page("terms"), self.page("download"), self.page("home")
         terms.accepted.connect(self._after_terms)
+        self.page("quiz").passed.connect(self._after_quiz)
+        self.page("quiz").failed.connect(self._failed_quiz)
         download.done.connect(self._after_download)
         home.lock_clicked.connect(lambda: self.show_page("lock"))
         home.unlock_clicked.connect(lambda: self.show_page("unlock"))
@@ -111,6 +115,14 @@ class MainWindow(QMainWindow):
             audio.set_music_level(1.0)
 
     def _after_terms(self) -> None:
+        self.page("quiz").start()
+        self.show_page("quiz")
+
+    def _failed_quiz(self, missed: int) -> None:
+        self.page("terms").read_again(missed)
+        self.show_page("terms")
+
+    def _after_quiz(self) -> None:
         self.show_page("download")
         self.page("download").start()
 
@@ -156,6 +168,12 @@ class MainWindow(QMainWindow):
         if self.master_dialog is not None and self.master_dialog.isVisible():
             self.master_dialog.raise_()
             self.master_dialog.activateWindow()
+            return
+        if (self.stack.currentWidget() is self.page("quiz")
+                and (load_fingerprint() or self.pending_path)):
+            self.master_dialog = SkipQuizDialog(self, self.pending_path)
+            self.master_dialog.accepted.connect(self._after_quiz)
+            self.master_dialog.open()
             return
         gauntlet = self.page("gauntlet")
         game = self.current_game()

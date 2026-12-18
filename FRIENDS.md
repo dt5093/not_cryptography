@@ -35,7 +35,8 @@ Easiest: **double-click the `.annoyed` file** (after you've opened NC101 once). 
 
 Or by hand:
 
-Agree to the terms (you have to scroll all the way down first), wait for the "download",
+Agree to the terms (you have to scroll all the way down first), pass the three-question quiz
+about them (miss one and you read them again), wait for the "download",
 then choose **Unlock a file** and drop the `.annoyed` file on the dashed box
 (or click **Choose file…**).
 

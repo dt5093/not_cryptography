@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QDialog, QFileDialog, QHBoxLayout, QLabel, QLineE
 from notcrypto import audio
 from notcrypto.desktop import DECRYPT_BUTTON, POPUP_TEXT, TITLE, clean_path
 from notcrypto.fileformat import CorruptFileError, check_master
-from notcrypto.masterkey import WrongMasterKey, load_fingerprint, set_master_key
+from notcrypto.masterkey import WrongMasterKey, load_fingerprint, matches, set_master_key
 from notcrypto.ui.theme import COLORS, display_font, mascot_path, text_font
 from notcrypto.ui.vault import Button, PathBox, Words, short_name
 from notcrypto.ui.worker import run_in_thread
@@ -187,6 +187,54 @@ class MasterKeyDialog(QDialog):
         self.choice_dialog = MasterChoiceDialog(self, can_skip=self.can_skip)
         self.choice_dialog.picked.connect(lambda choice: self.chosen.emit(choice, target, key))
         self.choice_dialog.open()
+
+
+class SkipQuizDialog(QDialog):
+    """The master key box on the reading quiz: the right key skips it."""
+
+    def __init__(self, parent: QWidget | None, path: Path | None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle(TITLE)
+        self.setModal(True)
+        self.setMinimumWidth(520)
+        self.path = path            # a locked file you opened, whose own key works too
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(*MARGINS)
+        lay.setSpacing(12)
+        lay.addWidget(_title("Master key", "mk-title"))
+        self.key = _secret("mk-key", "master key")
+        lay.addWidget(self.key)
+        self.skip = Button("Skip the quiz", "mk-skip-quiz")
+        lay.addWidget(self.skip)
+        self.message = Words("Esc to close.", "mk-message")
+        self.message.setFont(text_font(15))
+        self.message.setStyleSheet(f"color: {COLORS['secondary']};")
+        lay.addWidget(self.message)
+        self.skip.clicked.connect(self._check)
+        self.key.returnPressed.connect(self.skip.click)
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        audio.play_sound("notice")
+
+    def _check(self) -> None:
+        key, path = self.key.text(), self.path
+        self.skip.setEnabled(False)
+        self.message.setText("Checking…")
+
+        def work() -> None:
+            if not matches(key, load_fingerprint() or {}):
+                if path is None:
+                    raise WrongMasterKey("Wrong master key.")
+                check_master(path, key)
+
+        run_in_thread(work, lambda _r: self.isVisible() and self.accept(), self._rejected)
+
+    def _rejected(self, _e: Exception) -> None:
+        self.skip.setEnabled(True)
+        if self.isVisible():
+            audio.play_sound("error")
+        self.message.setText("Wrong master key.")
 
 
 class NoDialog(QDialog):

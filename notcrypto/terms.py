@@ -50,11 +50,12 @@ _CLAUSES = [
     "No refunds. You did not pay anything. Still no refunds.",
     "If any part of these terms is found unenforceable, it will be replaced by a harder Minesweeper.",
     "These terms may change at any time, including right now. They didn't. Or did they.",
+    "There will be a quiz. Three questions. Miss one and you get to read all of this again.",
     "Congratulations on reading this far. That was the easiest part.",
 ]
 
-_DISPUTES = next(i for i, c in enumerate(_CLAUSES, 1) if c.startswith("Disputes"))
-_CLAUSES = [c.replace("{DISPUTES}", str(_DISPUTES)) for c in _CLAUSES]
+DISPUTES_CLAUSE = next(i for i, c in enumerate(_CLAUSES, 1) if c.startswith("Disputes"))
+_CLAUSES = [c.replace("{DISPUTES}", str(DISPUTES_CLAUSE)) for c in _CLAUSES]
 
 TERMS_TEXT = "TERMS & CONDITIONS OF NOT-CRYPTOGRAPHY 101\n\n" + "\n\n".join(
     f"{i}. {c}" for i, c in enumerate(_CLAUSES, 1)

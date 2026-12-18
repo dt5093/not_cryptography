@@ -23,11 +23,20 @@ def make_window(qtbot, **kw) -> MainWindow:
     return w
 
 
+def pass_quiz(w: MainWindow) -> None:
+    quiz = w.page("quiz")
+    for _ in range(3):
+        right = quiz.quiz.questions[quiz.quiz.number].answer
+        next(b for b in quiz.buttons if b.text() == right).click()
+
+
 def agree(qtbot, w: MainWindow) -> None:
+    """Read the terms, agree, and pass the quiz."""
     terms = w.page("terms")
     bar = terms.text.verticalScrollBar()
     bar.setValue(bar.maximum())
     qtbot.mouseClick(terms.agree, Qt.LeftButton)
+    pass_quiz(w)
 
 
 def get_to_home(qtbot, w: MainWindow) -> None:

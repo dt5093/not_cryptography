@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import random
 from pathlib import Path
 from time import monotonic
 
@@ -13,12 +14,17 @@ from PySide6.QtWidgets import (QFileDialog, QFrame, QLabel, QProgressBar, QTextB
 from notcrypto import audio
 from notcrypto.fileformat import CorruptFileError, lock_in_place, read_annoyed
 from notcrypto.masterkey import load_fingerprint
+from notcrypto.quiz import ASKED, Quiz
 from notcrypto.terms import DISAGREE_PROMPTS, PACK_NAMES, TERMS_TEXT
 from notcrypto.ui.art import MASCOT_SAYS, TAGLINE, WELCOME, key_sheet
 from notcrypto.ui.icons import draw_icon
 from notcrypto.ui.theme import COLORS, display_font, mascot_path, mono_font, text_font
-from notcrypto.ui.vault import Button, PathBox, VaultScreen, short_name
+from notcrypto.ui.vault import Button, PathBox, Segments, VaultScreen, short_name
 from notcrypto.ui.worker import run_in_thread
+
+
+SCROLL_NAG = "Scroll to the very bottom to wake up the Agree button."
+DISAGREE = "I do not agree"
 
 
 class TermsPage(VaultScreen):
@@ -37,13 +43,12 @@ class TermsPage(VaultScreen):
         self.text.setStyleSheet(f"QTextBrowser {{ border-bottom: 1px solid {COLORS['line']}; }}")
         self.set_type(self.text, text_font, 16)
         self.panel.addWidget(self.text, 1)
-        self.nag = self.label("Scroll to the very bottom to wake up the Agree button.", px=15,
-                              color="butter")
+        self.nag = self.label(SCROLL_NAG, px=15, color="butter")
         self.nag.setContentsMargins(0, 18, 0, 14)
         self.panel.addWidget(self.nag)
         self.agree = Button("I agree", "agree")
         self.agree.setEnabled(False)
-        self.disagree = Button("I do not agree", "disagree", "outline")
+        self.disagree = Button(DISAGREE, "disagree", "outline")
         self.panel.addWidget(self.agree)
         self.panel.addSpacing(12)
         self.panel.addWidget(self.disagree)
@@ -60,6 +65,14 @@ class TermsPage(VaultScreen):
             self.agree.setEnabled(True)
             self.nag.setText("Thank you for reading every word.")
 
+    def read_again(self, missed: int) -> None:
+        """You failed the quiz: back to the top, with the Agree button asleep again."""
+        self.text.verticalScrollBar().setValue(0)
+        self.agree.setEnabled(False)
+        self.disagreements = 0
+        self.disagree.setText(DISAGREE)
+        self.nag.setText(f"You missed {missed} of {ASKED}. Read them again. All of them.")
+
     def showEvent(self, event) -> None:
         super().showEvent(event)
         QTimer.singleShot(0, self, self._check_scroll)
@@ -71,6 +84,71 @@ class TermsPage(VaultScreen):
             self.disagreements += 1
         else:
             self.accepted.emit()
+
+
+class Answer(Button):
+    """One answer. A double-click counts once, so it can't answer the next question too."""
+
+    def mouseDoubleClickEvent(self, event) -> None:
+        event.accept()
+
+
+class QuizPage(VaultScreen):
+    """Three questions about the terms. It only marks them at the end, and won't say which."""
+
+    passed = Signal()
+    failed = Signal(int)
+
+    def __init__(self, rng: random.Random | None = None) -> None:
+        super().__init__()
+        self.rng = rng or random.Random()
+        self.quiz = Quiz(self.rng)
+        self.counter = self.label("", "quiz-counter", px=15, color="secondary")
+        self.panel.addWidget(self.counter)
+        self.panel.addSpacing(10)
+        self.title = self.heading("", "quiz-question", px=34)
+        self.panel.addWidget(self.title)
+        self.panel.addStretch(1)
+        self.buttons = [Answer("", f"answer-{i}", "outline", align=Qt.AlignLeft) for i in range(4)]
+        for i, b in enumerate(self.buttons):
+            if i:
+                self.panel.addSpacing(12)
+            b.clicked.connect(lambda _=False, b=b: self._answer(b.text()))
+            self.panel.addWidget(b)
+        self.panel.addSpacing(24)
+        self.segments = Segments(ASKED, 0)
+        self.panel.addWidget(self.segments)
+        self.stage.addStretch(1)
+        self.stage.addWidget(mark := self.label("?", px=150, maker=display_font, wrap=False))
+        mark.setAlignment(Qt.AlignCenter)
+        self.stage.addStretch(1)
+        self.refresh()
+
+    def start(self) -> None:
+        if self.quiz.done:
+            self.quiz = Quiz(self.rng, avoid=self.quiz.questions)
+        self.refresh()
+
+    def refresh(self) -> None:
+        n = self.quiz.number
+        self.counter.setText(f"Question {n + 1} of {ASKED}")
+        self.title.setText(self.quiz.questions[n].text)
+        for b, choice in zip(self.buttons, self.quiz.choices[n]):
+            b.setText(choice)
+        self.segments.show_progress(n)
+
+    def _answer(self, choice: str) -> None:
+        if self.quiz.done:
+            return
+        self.quiz.answer(choice)
+        if not self.quiz.done:
+            self.refresh()
+        elif self.quiz.missed:
+            audio.play_sound("lose")
+            self.failed.emit(self.quiz.missed)
+        else:
+            audio.play_sound("win")
+            self.passed.emit()
 
 
 class DownloadPage(VaultScreen):

@@ -13,7 +13,7 @@ from notcrypto.ui.games import GAME_WIDGETS
 
 from .helpers import make_window
 
-PAGES = ["terms", "download", "home", "lock", "unlock", "gauntlet"]
+PAGES = ["terms", "quiz", "download", "home", "lock", "unlock", "gauntlet"]
 SIZES = [(1100, 800), (900, 680), (1500, 950)]
 EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u23E9-\u23FF\uFE0F]")
 

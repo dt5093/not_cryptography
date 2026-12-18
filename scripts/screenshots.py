@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from notcrypto.app import make_app  # noqa: E402
 from notcrypto.enigma import random_settings  # noqa: E402
 from notcrypto.games.piano import KEYMAP  # noqa: E402
-from notcrypto.ui.dialogs import DecryptDialog, MasterChoiceDialog, MasterKeyDialog, NoDialog  # noqa: E402
+from notcrypto.ui.dialogs import DecryptDialog, MasterChoiceDialog, MasterKeyDialog, NoDialog, SkipQuizDialog  # noqa: E402
 from notcrypto.ui.games import GAME_WIDGETS  # noqa: E402
 from notcrypto.ui.window import MainWindow  # noqa: E402
 
@@ -74,9 +74,12 @@ def main(out: Path) -> None:
             app.processEvents()
             widget.grab().save(str(out / f"{name}-{w}.png"))
 
-        for name in ("terms", "home", "lock", "unlock"):
+        for name in ("terms", "quiz", "home", "lock", "unlock"):
             window.show_page(name)
             shot(f"page-{name}")
+        window.page("terms").read_again(1)
+        window.show_page("terms")
+        shot("page-failed-quiz")
         window.page("lock")._done((Path("/Users/you/Documents/holiday-photos.zip.annoyed"),
                                    random_settings(random.Random(1))))
         window.show_page("lock")
@@ -120,6 +123,7 @@ def main(out: Path) -> None:
             game.deleteLater()
         if w == SIZES[0][0]:
             for name, dialog in (("no", NoDialog(window)),
+                                 ("skip-quiz", SkipQuizDialog(window, None)),
                                  ("decrypt", DecryptDialog(window, "holiday-photos.zip.annoyed")),
                                  ("master-set", MasterKeyDialog(window, None, False)),
                                  ("master-choice", MasterChoiceDialog(window, True))):
