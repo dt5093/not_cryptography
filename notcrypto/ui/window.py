@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut
-from PySide6.QtWidgets import QApplication, QMainWindow, QPushButton, QStackedWidget, QWidget
+from PySide6.QtWidgets import QApplication, QMainWindow, QWidget
 
 from notcrypto import audio
 from notcrypto.fileformat import unlock_with_master
@@ -16,6 +16,7 @@ from notcrypto.ui.dialogs import MasterKeyDialog, ask_decrypt
 from notcrypto.ui.gauntlet import GauntletPage
 from notcrypto.ui.pages import DownloadPage, HomePage, LockPage, TermsPage, UnlockPage
 from notcrypto.ui.theme import icon_path
+from notcrypto.ui.vault import Button, FadeStack, short_name
 from notcrypto.ui.worker import run_in_thread
 
 DEFAULT_SIZE = (1100, 800)
@@ -34,7 +35,7 @@ class MainWindow(QMainWindow):
         self.ready = False
         self.master_dialog: MasterKeyDialog | None = None
 
-        self.stack = QStackedWidget()
+        self.stack = FadeStack()
         self.setCentralWidget(self.stack)
         self._pages: dict[str, QWidget] = {
             "terms": TermsPage(),
@@ -66,15 +67,13 @@ class MainWindow(QMainWindow):
             shortcut.activated.connect(self.open_master_key)
             self.master_shortcuts.append(shortcut)
 
-        # 🔊 in the top-right corner of every page, and M from anywhere in the window.
-        self.mute_button = QPushButton(objectName="mute", parent=self.stack)
+        # The sound button in the top-right corner of every page, and M from anywhere.
+        self.mute_button = Button("", "mute", "float", "speaker", height=40)
+        self.mute_button.setParent(self.stack)
         self.mute_button.setFocusPolicy(Qt.NoFocus)
-        self.mute_button.setFixedSize(42, 34)
+        self.mute_button.setFixedSize(40, 40)
         self.mute_button.setToolTip("Mute music and sound (M)")
-        self.mute_button.setStyleSheet(
-            "QPushButton#mute { background: rgba(30, 27, 46, 140); border: none;"
-            " border-radius: 10px; padding: 0; font-size: 18px; }"
-            "QPushButton#mute:hover { background: rgba(30, 27, 46, 220); }")
+        self.mute_button.setAccessibleName("Mute sound")
         self.mute_button.clicked.connect(self.toggle_mute)
         self.mute_shortcut = QShortcut(QKeySequence(Qt.Key_M), self)
         self.mute_shortcut.activated.connect(self.toggle_mute)
@@ -89,11 +88,11 @@ class MainWindow(QMainWindow):
         self._show_mute()
 
     def _show_mute(self) -> None:
-        self.mute_button.setText("🔇" if audio.is_muted() else "🔊")
+        self.mute_button.set_icon("speaker-off" if audio.is_muted() else "speaker")
         self._place_mute()
 
     def _place_mute(self) -> None:
-        self.mute_button.move(self.stack.width() - self.mute_button.width() - 6, 6)
+        self.mute_button.move(self.stack.width() - self.mute_button.width() - 16, 16)
         self.mute_button.raise_()
 
     def resizeEvent(self, event) -> None:
@@ -105,7 +104,7 @@ class MainWindow(QMainWindow):
         return self._pages[name]
 
     def show_page(self, name: str) -> None:
-        self.stack.setCurrentWidget(self._pages[name])
+        self.stack.change_to(self._pages[name])
         self._place_mute()
         if name != "gauntlet":
             audio.play_music("lobby")
@@ -139,7 +138,7 @@ class MainWindow(QMainWindow):
         self.raise_()
         self.activateWindow()
         if gauntlet.running:
-            gauntlet.notice(f"Finish unlocking {gauntlet.path.name} first")
+            gauntlet.notice(f"Finish unlocking {short_name(gauntlet.path.name, 40)} first")
             return
         if ask and not ask_decrypt(self, path.name):
             return
@@ -193,7 +192,7 @@ class MainWindow(QMainWindow):
                 dialog.accept()
                 gauntlet.force_finish(out)
             else:
-                dialog.show_message(f"Unlocked, no games needed. 😎\n{out}")
+                dialog.show_message("Unlocked, no games needed.", out)
 
         def failed(e: Exception) -> None:
             dialog.show_message(f"Couldn't unlock it: {getattr(e, 'strerror', None) or e}")

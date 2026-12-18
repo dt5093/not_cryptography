@@ -145,7 +145,7 @@ def test_force_decrypt_during_games(qtbot, monkeypatch, tmp_path):
     choice = enter_key_and_wait_for_choice(qtbot, w)
     qtbot.mouseClick(find(choice, QPushButton, "mk-force"), Qt.LeftButton)
     qtbot.waitUntil(lambda: (tmp_path / "m.txt").exists() and not path.exists(), timeout=10000)
-    qtbot.waitUntil(lambda: "FORCE DE-ENCRYPTED" in
+    qtbot.waitUntil(lambda: "Force de-encrypted" in
                     g.findChild(QLabel, "g-message").text(), timeout=5000)
     assert "m.txt" in g.findChild(QLabel, "g-message").text()
     qtbot.wait(500)
@@ -207,7 +207,7 @@ def test_force_between_games_ends_the_run(qtbot, monkeypatch, tmp_path):
     choice = enter_key_and_wait_for_choice(qtbot, w)
     assert not find(choice, QPushButton, "mk-skip").isEnabled()
     qtbot.mouseClick(find(choice, QPushButton, "mk-force"), Qt.LeftButton)
-    qtbot.waitUntil(lambda: "FORCE DE-ENCRYPTED" in
+    qtbot.waitUntil(lambda: "Force de-encrypted" in
                     g.findChild(QLabel, "g-message").text(), timeout=10000)
     qtbot.wait(500)
     assert g.current_game is None and not g.running

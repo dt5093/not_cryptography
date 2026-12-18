@@ -80,12 +80,36 @@ def test_mercy_sheet_lists_every_melody(qtbot):
     w = make(qtbot)
     assert not _sheet(w).isVisible()
     qtbot.mouseClick(_mercy(w), Qt.LeftButton)
-    assert _sheet(w).isVisible() and not w.boot.isVisible()
+    assert _sheet(w).isVisible() and w.hint.isVisible()      # you need both at once
+    assert w.keys.height() >= 160
     text = _sheet(w).text()
     for m in MELODIES:
         assert m.name in text and key_letters(m.notes) in text
     qtbot.mouseClick(_mercy(w), Qt.LeftButton)
-    assert not _sheet(w).isVisible() and w.boot.isVisible()
+    assert not _sheet(w).isVisible()
+
+
+def test_the_mercy_sheet_and_the_keys_both_fit_the_smallest_window(qtbot):
+    w = make(qtbot, size=(900, 680))
+    w.toggle_mercy()
+    qtbot.wait(10)
+    sheet = _sheet(w)
+    assert sheet.width() >= sheet.sizeHint().width() and sheet.height() >= sheet.sizeHint().height()
+    assert w.keys.height() >= 160 and not sheet.geometry().intersects(w.keys.geometry())
+
+
+def test_boot_lines_give_way_to_the_hint(qtbot):
+    w = make(qtbot, boot_seconds=10)
+    assert w.boot.isVisible() and not w.hint.isVisible()
+    w._finish_boot()
+    assert w.hint.isVisible() and not w.boot.isVisible()
+
+
+def test_progress_shows_one_segment_per_note(qtbot):
+    w = make(qtbot)
+    assert (w.segments.count, w.segments.filled) == (3, 0)
+    qtbot.keyClicks(w, "ad")
+    assert w.segments.filled == 2
 
 
 def test_typing_still_plays_after_opening_the_sheet(qtbot):

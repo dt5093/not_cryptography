@@ -1,20 +1,20 @@
-"""Minesweeper in a window: square tiles in a lavender checkerboard that fill the space."""
+"""Minesweeper in a window: square tiles in a quiet checkerboard that fill the space."""
 
 from __future__ import annotations
 
 import random
 
-from PySide6.QtCore import QPoint, QRect, QRectF, Qt, QTimer
-from PySide6.QtGui import QColor, QFont, QMouseEvent, QPainter, QPaintEvent
-from PySide6.QtWidgets import QLabel, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, QTimer
+from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPaintEvent, QPen
+from PySide6.QtWidgets import QSizePolicy, QVBoxLayout, QWidget
 
 from notcrypto.games.minesweeper import NUMBER_COLORS, MinesweeperModel
 from notcrypto.ui.games.base import GameWidget
-from notcrypto.ui.theme import COLORS
+from notcrypto.ui.theme import COLORS, display_font
 
-HIDDEN = ("#7a6db5", "#6c5fa6")
-HIDDEN_TOP = ("#8d81c4", "#7f73b6")   # a lighter top edge, so hidden tiles look raised
-OPENED = ("#2f2848", "#29233f")
+HIDDEN = ("#44554e", "#3d4d47")
+HIDDEN_TOP = ("#5a6d65", "#53655d")   # a lighter top edge, so hidden tiles look raised
+OPENED = ("#1a2320", "#161e1b")
 GAP = 2
 
 
@@ -52,11 +52,8 @@ class MineBoard(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         t = self.tile_px()
-        font = QFont(self.font())
-        font.setBold(True)
-        font.setPixelSize(max(8, int(t * 0.55)))
-        p.setFont(font)
-        radius = max(2.0, t * 0.18)
+        p.setFont(display_font(max(9, int(t * 0.56)), weight=700, width=100))
+        radius = 2.0
         for y in range(m.h):
             for x in range(m.w):
                 c = m.cell(x, y)
@@ -67,21 +64,38 @@ class MineBoard(QWidget):
                     p.setBrush(QColor(HIDDEN_TOP[odd]))
                     p.drawRoundedRect(r, radius, radius)
                     p.setBrush(QColor(HIDDEN[odd]))
-                    p.drawRoundedRect(r.adjusted(0, t * 0.08, 0, 0), radius, radius)
+                    p.drawRoundedRect(r.adjusted(0, 1.5, 0, 0), radius, radius)
                     if c == "flag":
-                        p.setPen(QColor(COLORS["red"]))
-                        p.drawText(r, Qt.AlignCenter, "⚑")
+                        self._flag(p, r)
                     continue
                 exploded = c == "mine" and m.exploded == (x, y)
                 p.setBrush(QColor(COLORS["red"] if exploded else OPENED[odd]))
                 p.drawRoundedRect(r, radius, radius)
                 if c == "mine":
-                    p.setPen(QColor(COLORS["butter"]))
-                    p.drawText(r, Qt.AlignCenter, "✹")
+                    self._mine(p, r, QColor(COLORS["ink"] if exploded else COLORS["red"]))
                 elif c != "0":
                     p.setPen(QColor(NUMBER_COLORS[int(c)]))
                     p.drawText(r, Qt.AlignCenter, c)
         p.end()
+
+    @staticmethod
+    def _flag(p: QPainter, r: QRectF) -> None:
+        s, o = r.width() / 24, r.topLeft()
+        p.setPen(QPen(QColor(COLORS["text"]), max(1.2, 1.8 * s), Qt.SolidLine, Qt.RoundCap))
+        p.drawLine(o + QPointF(8, 5) * s, o + QPointF(8, 20) * s)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(COLORS["pink"]))
+        p.drawPolygon([o + QPointF(8, 4.5) * s, o + QPointF(18.5, 9) * s, o + QPointF(8, 13.5) * s])
+
+    @staticmethod
+    def _mine(p: QPainter, r: QRectF, color: QColor) -> None:
+        c, q = r.center(), r.width() / 24
+        p.setPen(QPen(color, max(1.2, 2 * q), Qt.SolidLine, Qt.RoundCap))
+        for dx, dy in ((8.5, 0), (0, 8.5), (6, 6), (6, -6)):
+            p.drawLine(c - QPointF(dx, dy) * q, c + QPointF(dx, dy) * q)
+        p.setPen(Qt.NoPen)
+        p.setBrush(color)
+        p.drawEllipse(c, 5.8 * q, 5.8 * q)
 
     # Input ------------------------------------------------------------------
     def mousePressEvent(self, event: QMouseEvent) -> None:
@@ -99,6 +113,7 @@ class MineBoard(QWidget):
 
 
 class MinesweeperWidget(GameWidget):
+    STAGE_MARGINS = (24, 60, 24, 60)
     TITLE = "Minesweeper"
     INSTRUCTIONS = ("Left-click to dig, right-click (or Control-click) to flag. Click a number "
                     "that has enough flags around it to dig the rest. 99 mines. "
@@ -110,16 +125,17 @@ class MinesweeperWidget(GameWidget):
         self.boom_delay = boom_delay
         super().__init__(progress_label, parent)
 
-    def build(self, body: QVBoxLayout) -> None:
-        self.counter = QLabel(objectName="mine-counter", alignment=Qt.AlignCenter)
-        self.counter.setStyleSheet(f"color: {COLORS['butter']}; font-size: 18px; font-weight: 800;")
-        body.addWidget(self.counter)
+    def build(self, panel: QVBoxLayout, stage: QVBoxLayout) -> None:
+        panel.addStretch(1)
+        self.counter = self.label("", "mine-counter", px=24, color="butter", maker=display_font,
+                                  weight=700)
+        panel.addWidget(self.counter)
         self.board = MineBoard(self)
-        body.addWidget(self.board, 1)
+        stage.addWidget(self.board, 1)
         self.update_counter()
 
     def update_counter(self) -> None:
-        self.counter.setText(f"💣 {self.model.mines_left} left")
+        self.counter.setText(f"{self.model.mines_left} left")
 
     def handle_result(self, result: str) -> None:
         if result == "won":

@@ -5,19 +5,18 @@ from notcrypto.games.loteria import CARDS, COLS, ROWS, Board, lines
 
 # The deck --------------------------------------------------------------------
 
-def test_deck_is_54_unique_cards_with_a_picture_and_riddle():
+def test_deck_is_54_unique_cards_with_a_riddle():
     assert len(CARDS) == 54
     assert len({c.name for c in CARDS}) == 54
-    assert len({c.picture for c in CARDS}) == 54
     for c in CARDS:
-        assert c.name and c.picture and c.riddle, c
+        assert c.name and c.riddle, c
         assert len(c.riddle) <= 60, c.name
 
 
-def test_deck_leaves_out_the_two_stereotype_cards():
+def test_the_full_traditional_deck_is_here():
     names = {c.name for c in CARDS}
-    assert "El Negrito" not in names and "El Apache" not in names
-    assert {"El Gallo", "La Sirena", "La Luna", "El Alacrán", "La Rana"} <= names
+    assert "El Elote" not in names and "La Piñata" not in names
+    assert {"El Negrito", "El Apache", "El Gallo", "La Sirena", "La Luna", "El Alacrán", "La Rana"} <= names
 
 
 def test_cards_carry_the_traditional_numbers_in_order():
@@ -26,18 +25,15 @@ def test_cards_carry_the_traditional_numbers_in_order():
     assert by_name["El Gallo"] == 1 and by_name["El Diablito"] == 2
     assert by_name["El Camarón"] == 30 and by_name["La Calavera"] == 42
     assert by_name["La Rana"] == 54
-    # the two swapped cards take the numbers of the ones they replace
-    assert by_name["El Elote"] == 26 and by_name["La Piñata"] == 38
+    assert by_name["El Negrito"] == 26 and by_name["El Apache"] == 38
 
 
-def test_every_card_has_its_own_bold_background():
-    import re
+def test_every_card_has_its_own_drawing():
+    from PySide6.QtGui import QImage
+    from notcrypto.ui.games.loteria import card_art_path
     for c in CARDS:
-        assert re.fullmatch(r"#[0-9a-f]{6}", c.color), c
-    assert len({c.color for c in CARDS}) >= 6
-    by_name = {c.name: c.color for c in CARDS}
-    assert by_name["El Camarón"] == by_name["La Sandía"]      # both yellow, like the classic deck
-    assert by_name["La Luna"] != by_name["La Calavera"]
+        art = QImage(str(card_art_path(c.number)))
+        assert art.width() >= 360 and art.height() > art.width(), c.name
 
 
 # The board ---------------------------------------------------------------------

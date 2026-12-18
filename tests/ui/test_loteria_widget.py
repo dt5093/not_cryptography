@@ -45,7 +45,7 @@ def call_until_mine(qtbot, w):
 
 
 def caller_name(w):
-    return w.findChild(QLabel, "loteria-name").text()
+    return CARDS[w.caller_card.card_index].name
 
 
 def test_registered_without_a_countdown():
@@ -170,22 +170,70 @@ def test_the_caller_shows_the_called_card_as_a_card(qtbot):
     assert w.caller_card.card_index is None
     first_call(w)
     assert w.caller_card.card_index == w.game.current
-    assert w.caller_card.height() > w.caller_card.width()   # a playing-card shape
+    shape = w.caller_card.card_rect()
+    assert w.caller_card.rect().contains(shape) and shape.height() > shape.width()   # a playing-card shape
 
 
 def test_card_labels_are_capitals_that_fit(qtbot):
-    """Every name fits across a small card, even in a wide font like Windows' default
-    (simulated here with extra letter spacing)."""
-    from PySide6.QtCore import QRect
-    from PySide6.QtGui import QFont, QFontMetrics
+    """Every name fits across the smallest card, even in a much wider fallback font."""
+    from PySide6.QtGui import QFontMetrics
     from notcrypto.ui.games.loteria import name_font_for
-    wide = QFont()
-    wide.setLetterSpacing(QFont.AbsoluteSpacing, 2.0)
-    for base in (QFont(), wide):
+    for spacing in (0.0, 2.0):
         for card in CARDS:
-            rect = QRect(0, 0, 70, 90)
-            font, text, squeeze = name_font_for(card, rect, base)
+            font, text, squeeze = name_font_for(card, 70, 14, spacing)
             assert text == card.name.upper()
             assert 0.6 <= squeeze <= 1.0, card.name
             width = QFontMetrics(font).horizontalAdvance(text) * squeeze
-            assert width <= rect.width() - 8, card.name
+            assert width <= 70 + 0.5, card.name
+
+
+# Alex calls the cards --------------------------------------------------------------
+
+def record_calls(monkeypatch):
+    from notcrypto import audio
+    said = []
+    monkeypatch.setattr(audio, "call_card", said.append)
+    return said
+
+
+def test_alex_calls_each_card_as_it_is_drawn(qtbot, monkeypatch):
+    said = record_calls(monkeypatch)
+    w = make(qtbot)
+    assert said == []
+    first_call(w)
+    assert said == [CARDS[w.game.current].number]
+    mark_if_mine(qtbot, w)
+    next_call(w)
+    assert len(said) == 2 and said[-1] == CARDS[w.game.current].number
+
+
+def test_alex_shouts_when_a_neighbor_wins(qtbot, monkeypatch):
+    from notcrypto import audio
+    said = record_calls(monkeypatch)
+    w = make(qtbot)
+    first_call(w)
+    mark_if_mine(qtbot, w)
+    abuela = w.game.opponents[2]
+    abuela.boards[0].marked |= {(2, c) for c in range(4)}
+    w.advance(abuela.shout_delay + 0.01)
+    assert said[-1] == audio.SHOUT
+
+
+def test_a_missed_card_is_not_followed_by_another_call(qtbot, monkeypatch):
+    said = record_calls(monkeypatch)
+    w = make(qtbot)
+    call_until_mine(qtbot, w)
+    before = len(said)
+    next_call(w)
+    assert w.is_finished and len(said) == before
+
+
+def test_beans_leave_the_picture_visible(qtbot):
+    """A bean sits in the card's top right corner, not in the middle of the art."""
+    from notcrypto.ui.games.loteria import bean_rect
+    w = make(qtbot)
+    card = w.tabla.cell_rect(0, 0)
+    bean = bean_rect(card)
+    assert card.contains(bean.toRect())
+    assert not bean.contains(card.center())
+    assert bean.width() * bean.height() < card.width() * card.height() * 0.1

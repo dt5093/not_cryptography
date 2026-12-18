@@ -1,23 +1,25 @@
-"""Color by Number in a window: square cells with their numbers, a row of round swatches."""
+"""Color by Number in a window: square cells with their numbers, and a row of swatches."""
 
 from __future__ import annotations
 
 import random
 
-from PySide6.QtCore import QPoint, QRect, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QKeyEvent, QMouseEvent, QPainter, QPaintEvent
-from PySide6.QtWidgets import QHBoxLayout, QPushButton, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtCore import QPoint, QRect, QRectF, QSize, Qt
+from PySide6.QtGui import QColor, QKeyEvent, QMouseEvent, QPainter, QPaintEvent, QPen
+from PySide6.QtWidgets import QAbstractButton, QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
 
 from notcrypto.games.colorbynumber import PALETTE, PICTURES, UNPAINTED, ColorByNumberModel
 from notcrypto.ui.games.base import GameWidget
-from notcrypto.ui.theme import COLORS
+from notcrypto.ui.theme import COLORS, text_font
+from notcrypto.ui.vault import Button
 
-EMPTY = ("#3a3356", "#342e4e")
+EMPTY = ("#1d2724", "#18211e")
+SWATCH = 44
 
 
 def text_color(hex_color: str) -> str:
     r, g, b = (int(hex_color[i:i + 2], 16) for i in (1, 3, 5))
-    return COLORS["ink"] if (r * 299 + g * 587 + b * 114) / 1000 > 140 else "#f0eaff"
+    return COLORS["ink"] if (r * 299 + g * 587 + b * 114) / 1000 > 140 else COLORS["text"]
 
 
 class PaintGrid(QWidget):
@@ -54,9 +56,7 @@ class PaintGrid(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         c = self._cell_px()
-        font = QFont(self.font())
-        font.setPixelSize(max(7, int(c * 0.5)))
-        p.setFont(font)
+        p.setFont(text_font(max(8, int(c * 0.52)), 500))
         for y in range(self.rows):
             for x in range(self.cols):
                 r = QRectF(self.cell_rect(x, y)).adjusted(0.5, 0.5, -0.5, -0.5)
@@ -64,12 +64,12 @@ class PaintGrid(QWidget):
                 p.setPen(Qt.NoPen)
                 if painted == UNPAINTED:
                     p.setBrush(QColor(EMPTY[(x + y) % 2]))
-                    p.drawRoundedRect(r, c * 0.2, c * 0.2)
-                    p.setPen(QColor(COLORS["lavender"]))
+                    p.drawRoundedRect(r, 2, 2)
+                    p.setPen(QColor(COLORS["secondary"]))
                     p.drawText(r, Qt.AlignCenter, str(m.target[y][x]))
                 else:
                     p.setBrush(QColor(PALETTE[painted]))
-                    p.drawRoundedRect(r, c * 0.2, c * 0.2)
+                    p.drawRoundedRect(r, 2, 2)
         p.end()
 
     def _paint_line(self, end: tuple[int, int]) -> None:
@@ -99,7 +99,51 @@ class PaintGrid(QWidget):
         self._last = None
 
 
+class Swatch(QAbstractButton):
+    """One color with its number. The chosen one gets a ring."""
+
+    def __init__(self, index: int, color: str) -> None:
+        super().__init__()
+        self.setText(str(index))
+        self.setObjectName(f"swatch-{index}")
+        self.color, self.chosen = color, False
+        self.setFixedHeight(SWATCH)
+        self.setMinimumWidth(30)
+        self.setMaximumWidth(SWATCH)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.setFocusPolicy(Qt.NoFocus)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setFont(text_font(16, 600))
+
+    def sizeHint(self) -> QSize:
+        return QSize(SWATCH, SWATCH)
+
+    def set_chosen(self, chosen: bool) -> None:
+        self.chosen = chosen
+        self.update()
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        r = QRectF(self.rect())
+        if self.chosen:
+            p.setPen(QPen(QColor(COLORS["text"]), 2))
+            p.setBrush(Qt.NoBrush)
+            p.drawRoundedRect(r.adjusted(1, 1, -1, -1), 5, 5)
+        p.setPen(QPen(QColor(237, 241, 236, 56), 1))
+        p.setBrush(QColor(self.color))
+        p.drawRoundedRect(r.adjusted(4.5, 4.5, -4.5, -4.5), 2, 2)
+        p.setPen(QColor(text_color(self.color)))
+        p.setFont(self.font())
+        p.drawText(r, Qt.AlignCenter, self.text())
+        p.end()
+
+
 class ColorByNumberWidget(GameWidget):
+    SIDE = "top"
+    PANEL_MARGINS = (40, 34, 40, 28)
+    STAGE_MARGINS = (28, 24, 28, 24)
+    DIAL = (860, 120, 900, 0.36)
     TITLE = "Color by Number"
     INSTRUCTIONS = ("Pick a color (click a swatch or press 0-9), then click or drag to paint. "
                     "Eraser (or E) un-paints. Press Done when every cell is correct. Every. Cell.")
@@ -115,33 +159,31 @@ class ColorByNumberWidget(GameWidget):
         self.setFocusPolicy(Qt.StrongFocus)
         self.select(0)
 
-    def build(self, body: QVBoxLayout) -> None:
+    def build(self, panel: QVBoxLayout, stage: QVBoxLayout) -> None:
         self.grid = PaintGrid(self)
-        body.addWidget(self.grid, 1)
+        stage.addWidget(self.grid, 1)
+        panel.addStretch(1)
         row = QHBoxLayout()
-        row.addStretch(1)
-        self.swatches: list[QPushButton] = []
+        row.setSpacing(4)
+        self.swatches: list[Swatch] = []
         for i, color in enumerate(PALETTE):
-            b = QPushButton(str(i), objectName=f"swatch-{i}")
-            b.setFixedSize(46, 46)
-            b.setFocusPolicy(Qt.NoFocus)
+            b = Swatch(i, color)
             b.clicked.connect(lambda _=False, i=i: self.select(i))
             self.swatches.append(b)
             row.addWidget(b)
-        row.addSpacing(12)
-        self.eraser = QPushButton("Eraser", objectName="swatch-eraser")
-        self.eraser.setFixedHeight(46)
-        self.eraser.setFocusPolicy(Qt.NoFocus)
-        self.eraser.clicked.connect(lambda: self.select(UNPAINTED))
-        row.addWidget(self.eraser)
-        row.addSpacing(24)
-        done = QPushButton("Done", objectName="done")
-        done.setProperty("kind", "pink")
-        done.setFocusPolicy(Qt.NoFocus)
-        done.clicked.connect(self._done)
-        row.addWidget(done)
         row.addStretch(1)
-        body.addLayout(row)
+        panel.addLayout(row)
+        panel.addSpacing(14)
+        row = QHBoxLayout()
+        row.setSpacing(12)
+        self.eraser = Button("Eraser", "swatch-eraser", "outline", "eraser")
+        self.eraser.clicked.connect(lambda: self.select(UNPAINTED))
+        done = Button("Done", "done")
+        done.clicked.connect(self._done)
+        for b in (self.eraser, done):
+            b.setFocusPolicy(Qt.NoFocus)
+            row.addWidget(b, 1)
+        panel.addLayout(row)
 
     def select(self, index: int) -> None:
         """Pick palette color `index`, or UNPAINTED for the eraser."""
@@ -149,14 +191,8 @@ class ColorByNumberWidget(GameWidget):
             return
         self.selected = index
         for i, b in enumerate(self.swatches):
-            ring = COLORS["butter"] if i == index else "#5a5478"
-            b.setStyleSheet(
-                f"background: {PALETTE[i]}; color: {text_color(PALETTE[i])}; border-radius: 23px;"
-                f" border: 4px solid {ring}; padding: 0; font-weight: 800;")
-        ring = COLORS["butter"] if index == UNPAINTED else "#5a5478"
-        self.eraser.setStyleSheet(
-            f"background: {EMPTY[0]}; color: {COLORS['lavender']}; border-radius: 23px;"
-            f" border: 4px solid {ring}; padding: 0 16px; font-weight: 800;")
+            b.set_chosen(i == index)
+        self.eraser.set_chosen(index == UNPAINTED)
 
     def showEvent(self, event) -> None:
         super().showEvent(event)

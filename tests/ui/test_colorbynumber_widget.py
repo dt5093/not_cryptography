@@ -1,5 +1,5 @@
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QPushButton
+from PySide6.QtWidgets import QAbstractButton, QPushButton
 
 import random
 
@@ -48,7 +48,7 @@ def test_click_paints_selected_color(qtbot):
 
 def test_swatch_click_selects(qtbot):
     w = make(qtbot)
-    qtbot.mouseClick(w.findChild(QPushButton, "swatch-5"), Qt.LeftButton)
+    qtbot.mouseClick(w.findChild(QAbstractButton, "swatch-5"), Qt.LeftButton)
     assert w.selected == 5
 
 

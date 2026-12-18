@@ -56,7 +56,7 @@ def test_registered_with_a_90_second_clock():
 
 def test_starts_on_number_one_turning_right(qtbot):
     w = make(qtbot)
-    assert "Number 1 of 3" in status(w) and "RIGHT" in status(w)
+    assert "Number 1 of 3" in status(w) and "turn right" in status(w)
     assert w.model.position == 0
 
 
@@ -83,8 +83,8 @@ def test_locking_in_moves_to_number_two_turning_left(qtbot):
     keys(qtbot, w, Qt.Key_Right, 5)
     qtbot.keyClick(w, Qt.Key_Left)
     assert w.model.step == 1
-    assert "Number 2 of 3" in status(w) and "LEFT" in status(w)
-    assert "● ○ ○" in status(w)
+    assert "Number 2 of 3" in status(w) and "turn left" in status(w)
+    assert w.segments.filled == 1 and w.segments.count == 3
 
 
 def test_solving_by_keys_wins(qtbot):
@@ -151,7 +151,7 @@ def test_fits_the_smallest_window(qtbot):
     for name in ("safe-status", "safe-message"):
         lab = w.findChild(QLabel, name)
         assert lab.isVisible() or name == "safe-message"
-        assert w.rect().contains(lab.geometry())
+        assert w.rect().contains(lab.geometry().translated(lab.parentWidget().pos()))
 
 
 def record_sounds(monkeypatch):

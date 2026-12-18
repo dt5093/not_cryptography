@@ -39,8 +39,8 @@ security, and that's fine.
 ## The experience
 Run `python notcrypto.py` (or `python notcrypto.py path/to/file.annoyed`).
 
-1. **Home screen:** ASCII-art banner "Welcome to Not-Cryptography 101!",
-   pastel colors, a little mascot. Buttons: **Lock a file** / **Unlock a file** / **Quit**.
+1. **Home screen:** "Welcome to Not-Cryptography 101!" on a frosted panel beside an
+   engraved vault dial, with the mascot in the middle of it. Buttons: **Lock a file** / **Unlock a file** / **Quit**.
 2. **Terms & Conditions:** shown on every launch. Long and unhinged. The Agree
    button stays disabled until you scroll to the bottom. "I do not agree" asks
    "are you sure?" a few times, then counts as agreeing anyway.
@@ -76,7 +76,7 @@ sends you back one game**, or to the first game's restart if you're on game one.
    (Beethoven, folk songs, nursery rhymes), picked at random. The only help
    is a cryptic, infuriating hint (plus a mercy sheet listing every tune's keys), such as *"What the deaf man wrote for joy, but only the
    part everyone hums."* A wrong note restarts the melody. No timer.
-   Sound comes from tones generated in code (no audio files). If the computer has
+   The notes are recordings of a real Steinway grand. If the computer has
    no audio output, the game still works silently.
 
 4. **Please Wait:** a dial with a needle and "Please wait while we decrypt,"
@@ -89,9 +89,9 @@ sends you back one game**, or to the first game's restart if you're on game one.
    clicking a number with enough flags digs the rest. Guessing will sometimes be
    needed. Hitting a mine fails.
 
-6. **Lotería:** a 54-card deck in printed-card style: traditional numbers, a bold color per card, names in capitals (our own emoji pictures; El Negrito and El Apache are
-   swapped for El Elote and La Piñata) and your 5-high by 4-across tabla. A card is
-   called every 3 s with a riddle line. Click it on your tabla before the next call or
+6. **Lotería:** the traditional 54-card deck with our own hand-drawn-style art, numbers and names in
+   capitals, and your 5-high by 4-across tabla. A card is called every 3 s: it flips over, Alex
+   says its name out loud, and a riddle line shows underneath. Click it on your tabla before the next call or
    you lose. Any row, column or the four corners wins once you press ¡Lotería!; pressing
    it without a line loses. Three neighbors play too: Mateo (1 board, misses ~40%),
    Don Chuy (2 boards, misses calls while gossiping) and Abuela (3 boards, never misses,
@@ -108,8 +108,19 @@ sends you back one game**, or to the first game's restart if you're on game one.
   rendered by `scripts/make_music.py` (16 bars of 6/8, a 16-second seamless loop).
 - One sound stream mixes music and effects (`notcrypto/audio.py`), so a note never cuts the music
   off. Track switches crossfade and volume changes fade over a quarter second.
-- 🔊 in the top-right corner, or M anywhere, mutes everything; saved in `config.json`.
+- The speaker button in the top-right corner, or M anywhere, mutes everything; saved in `config.json`.
 - No sound device means silence, never an error.
+
+- The Lotería caller speaks over the music, which dips to a quarter while he talks.
+
+## Look
+
+- A vault door: near-black green, an engraved dial, one frosted panel per screen, pink for the
+  main button and butter yellow for clocks and progress. No emoji anywhere.
+- Archivo for titles, Instrument Sans for text, Martian Mono for paths and clocks; all bundled.
+- Screens cross-fade in 220 ms while the dial turns three notches. With the computer's reduce
+  motion setting on, they change instantly.
+- Text is never smaller than 14 px, and every screen has to fit at 900×680.
 
 ## Scrambler: byte-level Enigma
 A real Enigma design, widened from 26 letters to all 256 byte values:

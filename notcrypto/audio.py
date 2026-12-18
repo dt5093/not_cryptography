@@ -20,6 +20,8 @@ SAMPLE_RATE = 22_050
 MUSIC_RMS = 0.07     # every track is scaled to about this loudness, under the effects
 FADE_SECONDS = 0.25  # level changes and track switches fade over this long
 EFFECT_GAIN = 0.3
+VOICE_DUCK = 0.25    # the music dips to this much of its volume while the caller speaks
+SHOUT = 55           # his "¡Lotería!"; clips 1-54 are the cards
 
 TRACKS = {
     "lobby": "bossa-nova.wav",         # Bossa Nova by Joth (CC0): menus and Please Wait
@@ -40,6 +42,7 @@ class Mixer:
         self.level = 1.0          # where it's heading
         self._old: list | None = None  # [samples, position, gain] of a track fading out
         self._effects: list[list] = []  # [samples, position]
+        self._voice: list | None = None  # [samples, position]: one voice at a time
         self.muted = False
         self._lock = threading.Lock()
 
@@ -59,6 +62,15 @@ class Mixer:
         with self._lock:
             self._effects.append([samples, 0])
 
+    def say(self, samples: np.ndarray) -> None:
+        """Play a voice over the music. A new call cuts off the last one with a tiny fade."""
+        with self._lock:
+            if self._voice is not None:
+                old, pos = self._voice
+                tail = old[pos:pos + self.sr // 50].copy()
+                self._effects.append([tail * np.linspace(1, 0, len(tail), dtype=np.float32), 0])
+            self._voice = [samples, 0]
+
     def _step(self, start: float, target: float, n: int) -> tuple[np.ndarray, float]:
         """Per-sample gains moving from start toward target at one full swing per fade."""
         rate = 1.0 / (FADE_SECONDS * self.sr)
@@ -76,7 +88,8 @@ class Mixer:
         with self._lock:
             if self._music is not None:
                 seg, self.position = self._loop(self._music, self.position, n)
-                gains, self._gain = self._step(self._gain, self.level, n)
+                level = self.level * (VOICE_DUCK if self._voice is not None else 1.0)
+                gains, self._gain = self._step(self._gain, level, n)
                 out += seg * gains
             if self._old is not None:
                 samples, pos, gain = self._old
@@ -84,6 +97,11 @@ class Mixer:
                 gains, gain = self._step(gain, 0.0, n)
                 out += seg * gains
                 self._old = None if gain <= 0 else [samples, pos, gain]
+            if self._voice is not None:
+                samples, pos = self._voice
+                chunk = samples[pos:pos + n]
+                out[:len(chunk)] += chunk
+                self._voice = [samples, pos + n] if pos + n < len(samples) else None
             still = []
             for eff in self._effects:
                 samples, pos = eff
@@ -150,6 +168,10 @@ def piano_dir() -> Path:
     return _assets() / "piano"
 
 
+def voice_dir() -> Path:
+    return _assets() / "loteria" / "calls"
+
+
 def _read_wav(path: Path) -> np.ndarray:
     with wave.open(str(path)) as w:
         raw = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2")
@@ -169,6 +191,14 @@ def load_note(note: str) -> np.ndarray:
     key = f"piano {note}"
     if key not in _cache:
         _cache[key] = _read_wav(piano_dir() / f"{note.replace('#', 's')}.wav")
+    return _cache[key]
+
+
+def load_call(number: int) -> np.ndarray:
+    """The Lotería caller saying card `number` (or SHOUT)."""
+    key = f"call {number}"
+    if key not in _cache:
+        _cache[key] = _read_wav(voice_dir() / f"{number:02d}.wav")
     return _cache[key]
 
 
@@ -197,6 +227,16 @@ def play_note(note: str) -> None:
         return
     if _ensure_stream():
         _mixer.add_effect(samples)
+
+
+def call_card(number: int) -> None:
+    """The caller announces a card (or SHOUT), with the music dipping under him."""
+    try:
+        samples = load_call(number)
+    except (OSError, wave.Error, EOFError):
+        return  # the card's name is on screen anyway
+    if _ensure_stream():
+        _mixer.say(samples)
 
 
 def play_music(name: str) -> None:

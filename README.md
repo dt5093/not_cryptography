@@ -80,7 +80,7 @@ Send your friend the zip for their computer plus the `.annoyed` file.
 
 ## Music
 
-Press **M** (or the 🔊 button in the corner) to mute; NC101 remembers.
+Press **M** (or the speaker button in the corner) to mute; NC101 remembers.
 
 - Menus and Please Wait: [Bossa Nova](https://opengameart.org/content/bossa-nova) by Joth (CC0)
 - The games: [Flowerbed Fields [Loop]](https://opengameart.org/content/flowerbed-fields-loop)
@@ -90,8 +90,27 @@ Press **M** (or the 🔊 button in the corner) to mute; NC101 remembers.
   [Versilian Community Sample Library](https://github.com/sgossner/VCSL) (CC0), trimmed to the
   game's 17 keys by `scripts/make_piano.py`
 
+- The Lotería caller: every card is called out loud by "Alex", a voice from
+  [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0), recorded once into
+  `assets/loteria/calls/`. The music dips while he talks, and mute silences him too.
+
 Both CC0 tracks are converted to mono 22 kHz WAV in `assets/music/`. Credit isn't required for
 CC0, but they earned it.
+
+## Look
+
+The window is a vault door: an engraved dial, one panel of frosted glass, and no emoji. If your
+computer is set to reduce motion, screens change instantly.
+
+- Fonts: [Archivo](https://github.com/Omnibus-Type/Archivo),
+  [Instrument Sans](https://github.com/Instrument/instrument-sans) and
+  [Martian Mono](https://github.com/evilmartians/mono), all under the SIL Open Font License
+  (the license texts are in `assets/fonts/`)
+- Lotería cards: 54 original drawings in `assets/loteria/cards/`, AI-generated for NC101 with
+  Superdesign in the spirit of the classic deck
+- Icons: drawn in code (`notcrypto/ui/icons.py`)
+
+`python scripts/screenshots.py FOLDER` saves a picture of every screen at two window sizes.
 
 ## License
 

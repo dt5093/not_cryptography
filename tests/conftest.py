@@ -6,6 +6,8 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("NOTCRYPTO_SILENT", "1")
 
+os.environ.setdefault("NC101_MOTION", "full")  # whatever this computer's motion setting is
+
 import pytest  # noqa: E402
 
 

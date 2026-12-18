@@ -19,10 +19,21 @@ def make(qtbot, cls=Timed):
     return w
 
 
-def test_header_shows_progress_title_and_clock(qtbot):
+def text(w, name):
+    return w.findChild(QLabel, name).text()
+
+
+def test_panel_shows_progress_title_and_clock(qtbot):
     w = make(qtbot)
-    text = w.findChild(QLabel, "game-header").text()
-    assert "Game 1/6" in text and "Timed" in text and "00:30" in text
+    assert text(w, "game-progress") == "Game 1/6"
+    assert text(w, "game-header") == "Timed"
+    assert text(w, "game-clock") == "00:30"
+    w.advance(5)
+    assert text(w, "game-clock") == "00:25"
+
+
+def test_a_game_without_a_limit_has_no_clock(qtbot):
+    assert make(qtbot, Untimed).findChild(QLabel, "game-clock").isHidden()
 
 
 def test_running_out_of_time_loses(qtbot):

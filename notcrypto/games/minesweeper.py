@@ -7,8 +7,8 @@ from typing import Literal
 
 
 RevealResult = Literal["ok", "boom", "won"]
-NUMBER_COLORS = {1: "#6fa8ff", 2: "#7ee0c3", 3: "#ff6b6b", 4: "#b48cff",
-                 5: "#ff9f43", 6: "#48dbfb", 7: "#f0eaff", 8: "#a0a0a0"}
+NUMBER_COLORS = {1: "#7fb2ff", 2: "#6fd3a0", 3: "#ff7a7e", 4: "#f6b8d1",
+                 5: "#ffa94d", 6: "#5fd0e0", 7: "#edf1ec", 8: "#a3b0a9"}
 
 
 class MinesweeperModel:

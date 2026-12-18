@@ -4,18 +4,18 @@ from __future__ import annotations
 
 from time import monotonic
 
-from PySide6.QtCore import QPoint, QRect, QRectF, Qt, QTimer
-from PySide6.QtGui import QColor, QFont, QMouseEvent, QPainter, QPaintEvent
-from PySide6.QtWidgets import QLabel, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtCore import QPointF, QRect, QRectF, Qt, QTimer
+from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPaintEvent, QPen
+from PySide6.QtWidgets import QSizePolicy, QVBoxLayout, QWidget
 
 from notcrypto.games.pleasewait import NeedleModel
 from notcrypto.ui.games.base import GameWidget, format_seconds
-from notcrypto.ui.theme import COLORS
+from notcrypto.ui.theme import COLORS, mono_font, text_font
 
 SLIP_MESSAGE = "The needle slipped. Too fast. Patience is a virtue (allegedly)."
 MARGIN = 40
 KNOB = 34
-BAR_H = 26
+BAR_H = 8
 
 
 class NeedleTrack(QWidget):
@@ -49,23 +49,26 @@ class NeedleTrack(QWidget):
         y = self._mid_y()
         bar = QRectF(MARGIN, y - BAR_H / 2, self.span(), BAR_H)
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor(COLORS["panel"]))
-        p.drawRoundedRect(bar, BAR_H / 2, BAR_H / 2)
+        p.setBrush(QColor(237, 241, 236, 46))
+        p.drawRoundedRect(bar, 2, 2)
         if m.pos > 0:
-            p.setBrush(QColor(COLORS["pink"]))
-            p.drawRoundedRect(QRectF(bar.x(), bar.y(), max(BAR_H, bar.width() * m.pos),
-                                     BAR_H), BAR_H / 2, BAR_H / 2)
-        knob = QRectF(self.needle_rect())
-        p.setBrush(QColor(COLORS["butter"] if m.held else COLORS["mint"]))
-        p.setPen(QColor(COLORS["ink"]))
-        p.drawEllipse(knob)
-        font = QFont(self.font())
-        font.setBold(True)
-        p.setFont(font)
-        p.setPen(QColor(COLORS["lavender"]))
-        label_y = int(y + BAR_H / 2 + 12)
-        p.drawText(QRect(MARGIN - 20, label_y, 100, 24), Qt.AlignLeft, "START")
-        p.drawText(QRect(int(MARGIN + self.span() - 80), label_y, 100, 24), Qt.AlignRight, "FINISH")
+            p.setBrush(QColor(COLORS["butter"]))
+            p.drawRoundedRect(QRectF(bar.x(), bar.y(), bar.width() * m.pos, BAR_H), 2, 2)
+        # The needle: a heavy block with a grip.
+        knob = QRectF(self.needle_rect()).adjusted(4, -6, -4, 6)
+        front = QColor(COLORS["pink_hover"] if m.held else COLORS["pink"])
+        p.setBrush(front)
+        p.drawRoundedRect(knob, 4, 4)
+        p.setPen(QPen(QColor(COLORS["ink"]), 1.75, Qt.SolidLine, Qt.RoundCap))
+        for dx in (-4, 0, 4):
+            x = knob.center().x() + dx
+            p.drawLine(QPointF(x, knob.center().y() - 7), QPointF(x, knob.center().y() + 7))
+        p.setFont(text_font(15))
+        p.setPen(QColor(COLORS["secondary"]))
+        label_y = int(y + 36)
+        p.drawText(QRect(MARGIN, label_y, 100, 24), Qt.AlignLeft, "Start")
+        p.drawText(QRect(int(MARGIN + self.span() - 100), label_y, 100, 24), Qt.AlignRight,
+                   "Finish")
         p.end()
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
@@ -96,9 +99,13 @@ class NeedleTrack(QWidget):
 
 
 class PleaseWaitWidget(GameWidget):
+    SIDE = "top"                     # so the track gets the window's full width
+    PANEL_MARGINS = (40, 44, 40, 34)
+    STAGE_MARGINS = (0, 0, 0, 0)
+    DIAL = (860, 160, 900, 0.36)
     TITLE = "Please Wait"
     MUSIC = "lobby"  # a hold queue gets hold music
-    INSTRUCTIONS = ("Please wait while we decrypt. Or grab the needle and drag it to FINISH. "
+    INSTRUCTIONS = ("Please wait while we decrypt. Or grab the needle and drag it to the finish. "
                     "Slowly. It's heavy, and it slips if you rush or let go.")
     TIME_LIMIT = None
 
@@ -107,29 +114,35 @@ class PleaseWaitWidget(GameWidget):
         super().__init__(progress_label, parent)
         self.refresh()
 
-    def build(self, body: QVBoxLayout) -> None:
-        body.addStretch(1)
-        wait = QLabel("⏳ Please wait while we decrypt ⏳", alignment=Qt.AlignCenter)
-        wait.setStyleSheet(f"color: {COLORS['pink']}; font-size: 26px; font-weight: 800;")
-        body.addWidget(wait)
-        self.time_label = QLabel(objectName="time-left", alignment=Qt.AlignCenter)
-        self.time_label.setStyleSheet(f"color: {COLORS['butter']}; font-size: 20px; font-weight: 700;")
-        body.addWidget(self.time_label)
+    def build(self, panel: QVBoxLayout, stage: QVBoxLayout) -> None:
+        stage.addStretch(2)
+        wait = self.heading("Please wait while we decrypt", px=26)
+        wait.setContentsMargins(MARGIN, 0, MARGIN, 0)
+        stage.addWidget(wait)
+        stage.addSpacing(4)
+        self.time_label = self.label("", "time-left", px=84, color="butter", maker=mono_font,
+                                     wrap=False)
+        self.time_label.setContentsMargins(MARGIN, 0, MARGIN, 0)
+        stage.addWidget(self.time_label)
+        self.percent = self.label("", "percent", px=17, color="secondary")
+        self.percent.setContentsMargins(MARGIN, 0, MARGIN, 0)
+        stage.addWidget(self.percent)
+        stage.addSpacing(16)
         self.track = NeedleTrack(self)
-        body.addWidget(self.track)
-        self.flash_label = QLabel(objectName="flash", alignment=Qt.AlignCenter, wordWrap=True)
-        self.flash_label.setStyleSheet("color: #ff8fb1; font-size: 16px;")
-        body.addWidget(self.flash_label)
-        body.addStretch(2)
+        stage.addWidget(self.track)
+        self.flash_label = self.label(" ", "flash", color="red", weight=600)
+        self.flash_label.setContentsMargins(MARGIN, 0, MARGIN, 0)
+        stage.addWidget(self.flash_label)
+        stage.addStretch(3)
 
     def flash(self, message: str) -> None:
         self.flash_label.setText(message)
-        QTimer.singleShot(3000, self, lambda: self.flash_label.setText(""))
+        QTimer.singleShot(3000, self, lambda: self.flash_label.setText(" "))
 
     def refresh(self) -> None:
         m = self.model
-        self.time_label.setText(
-            f"Time remaining: {format_seconds(m.total * (1 - m.pos))}   ({m.pos * 100:.1f}%)")
+        self.time_label.setText(format_seconds(m.total * (1 - m.pos)))
+        self.percent.setText(f"remaining ({m.pos * 100:.1f}% done)")
         self.track.update()
 
     def advance(self, dt: float) -> None:

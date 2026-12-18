@@ -5,21 +5,25 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QDialog, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
-                               QMessageBox, QPushButton, QVBoxLayout, QWidget)
+from PySide6.QtGui import QPixmap
+from PySide6.QtWidgets import (QDialog, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout,
+                               QWidget)
 
 from notcrypto.desktop import DECRYPT_BUTTON, POPUP_TEXT, TITLE, clean_path
 from notcrypto.fileformat import CorruptFileError, check_master
 from notcrypto.masterkey import WrongMasterKey, load_fingerprint, set_master_key
-from notcrypto.ui.theme import COLORS
+from notcrypto.ui.theme import COLORS, display_font, mascot_path, text_font
+from notcrypto.ui.vault import Button, PathBox, Words, short_name
 from notcrypto.ui.worker import run_in_thread
 
 
-def _button(text: str, name: str, kind: str | None = None) -> QPushButton:
-    b = QPushButton(text, objectName=name)
-    if kind:
-        b.setProperty("kind", kind)
-    return b
+MARGINS = (32, 30, 32, 28)
+
+
+def _title(text: str = "", name: str = "") -> QLabel:
+    head = Words(text, name)
+    head.setFont(display_font(26))
+    return head
 
 
 def _secret(name: str, placeholder: str) -> QLineEdit:
@@ -36,16 +40,17 @@ class MasterChoiceDialog(QDialog):
         self.setWindowTitle(TITLE)
         self.setModal(True)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(28, 24, 28, 24)
-        head = QLabel("🗝  Master key accepted. Now what?", alignment=Qt.AlignCenter)
-        head.setStyleSheet(f"color: {COLORS['butter']}; font-size: 20px; font-weight: 800;")
-        lay.addWidget(head)
+        lay.setContentsMargins(*MARGINS)
+        lay.setSpacing(24)
+        self.setMinimumWidth(440)
+        lay.addWidget(_title("Master key accepted. Now what?"))
         row = QHBoxLayout()
-        self.skip = _button("Skip level", "mk-skip")
+        row.setSpacing(12)
+        self.skip = Button("Skip level", "mk-skip", "outline")
         self.skip.setEnabled(can_skip)
         if not can_skip:
             self.skip.setToolTip("Only works while you're playing a game.")
-        self.force = _button("Force de-encrypt", "mk-force", "butter")
+        self.force = Button("Force de-encrypt", "mk-force")
         row.addWidget(self.skip)
         row.addWidget(self.force)
         lay.addLayout(row)
@@ -74,50 +79,55 @@ class MasterKeyDialog(QDialog):
         self.mode = "unlock" if in_games or load_fingerprint() else "set"
 
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(28, 24, 28, 24)
+        lay.setContentsMargins(*MARGINS)
         lay.setSpacing(12)
-        head = QLabel(alignment=Qt.AlignCenter, wordWrap=True, objectName="mk-title")
-        head.setStyleSheet(f"color: {COLORS['butter']}; font-size: 20px; font-weight: 800;")
+        head = _title(name="mk-title")
         lay.addWidget(head)
 
         if self.mode == "set":
-            head.setText("🗝  Set your master key\n(it will open every file you lock from now on)")
+            head.setText("Set your master key")
+            note = QLabel("It will open every file you lock from now on.")
+            note.setStyleSheet(f"color: {COLORS['secondary']};")
+            lay.addWidget(note)
             self.new_key = _secret("new-key", "new master key")
             self.confirm_key = _secret("confirm-key", "type it again")
             lay.addWidget(self.new_key)
             lay.addWidget(self.confirm_key)
-            save = _button("Save", "mk-save", "butter")
+            save = Button("Save", "mk-save")
             lay.addWidget(save)
             save.clicked.connect(self._save)
             self.confirm_key.returnPressed.connect(save.click)
         else:
             if in_games and path is not None:
-                head.setText(f"🗝  Master key for {path.name}")
+                head.setText(f"Master key for {short_name(path.name, 26)}")
             else:
-                head.setText("🗝  Master key")
+                head.setText("Master key")
                 row = QHBoxLayout()
                 self.path_edit = QLineEdit(objectName="mk-path",
                                            placeholderText="/path/to/file.annoyed")
-                browse = _button("Choose file…", "mk-browse", "ghost")
+                browse = Button("Choose file…", "mk-browse", "outline", height=48)
                 browse.clicked.connect(self._browse)
                 row.addWidget(self.path_edit, 1)
                 row.addWidget(browse)
                 lay.addLayout(row)
             self.key = _secret("mk-key", "master key")
             lay.addWidget(self.key)
-            self.unlock = _button("Unlock", "mk-unlock", "butter")
+            self.unlock = Button("Unlock", "mk-unlock")
             lay.addWidget(self.unlock)
             self.unlock.clicked.connect(self._check)
             self.key.returnPressed.connect(self.unlock.click)
 
-        self.message = QLabel("Esc to close.", objectName="mk-message", alignment=Qt.AlignCenter,
-                              wordWrap=True)
+        self.message = Words("Esc to close.", "mk-message")
+        self.message.setFont(text_font(15))
         self.message.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        self.message.setStyleSheet(f"color: {COLORS['lavender']};")
+        self.message.setStyleSheet(f"color: {COLORS['secondary']};")
         lay.addWidget(self.message)
+        self.where = PathBox()
+        lay.addWidget(self.where)
 
-    def show_message(self, text: str) -> None:
+    def show_message(self, text: str, path: Path | None = None) -> None:
         self.message.setText(text)
+        self.where.show_path(path)
 
     def _browse(self) -> None:
         name, _ = QFileDialog.getOpenFileName(self, "Choose a locked file", "",
@@ -166,14 +176,47 @@ class MasterKeyDialog(QDialog):
         self.choice_dialog.open()
 
 
+class DecryptDialog(QDialog):
+    """Shown when someone double-clicks a locked file."""
+
+    def __init__(self, parent: QWidget | None, name: str) -> None:
+        super().__init__(parent)
+        self.setWindowTitle(TITLE)
+        self.setModal(True)
+        self.setFixedWidth(560)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(*MARGINS)
+        row.setSpacing(26)
+        mascot = QLabel()
+        ratio = self.devicePixelRatioF()
+        picture = QPixmap(str(mascot_path())).scaledToWidth(round(92 * ratio),
+                                                            Qt.SmoothTransformation)
+        picture.setDevicePixelRatio(ratio)
+        mascot.setPixmap(picture)
+        row.addWidget(mascot, 0, Qt.AlignTop)
+        col = QVBoxLayout()
+        col.setSpacing(0)
+        row.addLayout(col, 1)
+        head = _title(POPUP_TEXT, "decrypt-title")
+        head.setFont(display_font(21, weight=700))
+        col.addWidget(head)
+        col.addSpacing(12)
+        file = QLabel(short_name(name, 38), objectName="decrypt-file")
+        file.setFont(text_font(15))
+        file.setStyleSheet(f"color: {COLORS['secondary']};")
+        col.addWidget(file)
+        col.addSpacing(24)
+        buttons = QHBoxLayout()
+        buttons.setSpacing(12)
+        self.yes = Button(DECRYPT_BUTTON, "decrypt-yes")
+        self.no = Button("Not now", "decrypt-no", "outline")
+        self.yes.setDefault(True)
+        buttons.addWidget(self.yes, 1)
+        buttons.addWidget(self.no, 1)
+        col.addLayout(buttons)
+        self.yes.clicked.connect(self.accept)
+        self.no.clicked.connect(self.reject)
+
+
 def ask_decrypt(parent: QWidget | None, name: str) -> bool:
-    box = QMessageBox(parent)
-    box.setWindowTitle(TITLE)
-    box.setIcon(QMessageBox.Question)
-    box.setText(POPUP_TEXT)
-    box.setInformativeText(name)
-    yes = box.addButton(DECRYPT_BUTTON, QMessageBox.AcceptRole)
-    box.addButton("Not now", QMessageBox.RejectRole)
-    box.setDefaultButton(yes)
-    box.exec()
-    return box.clickedButton() is yes
+    return DecryptDialog(parent, name).exec() == QDialog.Accepted

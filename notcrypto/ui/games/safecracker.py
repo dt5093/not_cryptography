@@ -6,16 +6,18 @@ from __future__ import annotations
 import math
 import random
 
-from PySide6.QtCore import QEasingCurve, QPointF, QRectF, Qt, QVariantAnimation
-from PySide6.QtGui import QColor, QFont, QKeyEvent, QMouseEvent, QPainter, QPaintEvent, QPen
-from PySide6.QtWidgets import QLabel, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtCore import QEasingCurve, QPointF, Qt, QVariantAnimation
+from PySide6.QtGui import QColor, QKeyEvent, QMouseEvent, QPainter, QPaintEvent, QPen
+from PySide6.QtWidgets import QSizePolicy, QVBoxLayout, QWidget
 
 from notcrypto import audio
 from notcrypto.games.safecracker import DIAL, SafeModel
 from notcrypto.ui.games.base import GameWidget
-from notcrypto.ui.theme import COLORS
+from notcrypto.ui.theme import COLORS, display_font
+from notcrypto.ui.vault import Segments, draw_dial
 
 NOTCH_DEGREES = 360 / DIAL
+POINTER = 30             # the butter triangle above the dial, in pixels
 WOBBLE_MS = 180
 WOBBLE_DEGREES = 4.0
 CLICK_HZ = 1800
@@ -84,50 +86,46 @@ class SafeDial(QWidget):
     def paintEvent(self, event: QPaintEvent) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        side = min(self.width(), self.height()) - 16
         c = QPointF(self.rect().center())
-        r = side / 2
-        # Door plate and dial body.
+        size = min(self.width(), self.height() - 2 * POINTER) - 8
+        r = size / 2 * (512 / 520)
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor(COLORS["panel"]))
+        for grow, alpha in ((14, 26), (8, 34), (3, 46)):      # a soft edge where it lifts off
+            p.setBrush(QColor(0, 0, 0, alpha))
+            p.drawEllipse(c + QPointF(0, grow), r + grow / 2, r + grow / 2)
+        p.setBrush(QColor(COLORS["raised"]))
         p.drawEllipse(c, r, r)
-        p.setBrush(QColor(COLORS["butter"]))
-        p.drawEllipse(c, r * 0.86, r * 0.86)
-        p.setBrush(QColor("#e8b94a"))
-        p.drawEllipse(c, r * 0.30, r * 0.30)
-        # Numbers run counter-clockwise like a real safe, so turning clockwise (RIGHT) brings
+        # Numbers run counter-clockwise like a real safe, so turning clockwise (right) brings
         # the next number up under the pointer, which always reads `position`.
-        rotation = self.game.model.position * NOTCH_DEGREES + self._wobble_offset()
-        ink = QColor(COLORS["ink"])
-        font = QFont(self.font())
-        font.setBold(True)
-        font.setPixelSize(max(10, int(r * 0.09)))
-        p.setFont(font)
-        for n in range(DIAL):
-            a = math.radians(rotation - n * NOTCH_DEGREES)
-            dx, dy = math.sin(a), -math.cos(a)
-            long = n % 10 == 0
-            inner = r * (0.70 if long else 0.76)
-            p.setPen(QPen(ink, 2.5 if long else 1.2))
-            p.drawLine(QPointF(c.x() + dx * inner, c.y() + dy * inner),
-                       QPointF(c.x() + dx * r * 0.84, c.y() + dy * r * 0.84))
-            if long:
-                t = QPointF(c.x() + dx * r * 0.58, c.y() + dy * r * 0.58)
-                p.drawText(QRectF(t.x() - 20, t.y() - 10, 40, 20), Qt.AlignCenter, str(n))
+        turn = self.game.model.position * NOTCH_DEGREES + self._wobble_offset()
+        draw_dial(p, c, size, 0.92, turn)
+        hub = r * 0.29
+        p.setPen(QPen(QColor(237, 241, 236, 56), 1))
+        p.setBrush(QColor(COLORS["lifted"]))
+        p.drawEllipse(c, hub, hub)
+        # A grip line on the hub, so you can see it turn.
+        p.save()
+        p.translate(c)
+        p.rotate(turn)
+        p.setPen(QPen(QColor(237, 241, 236, 120), max(2.0, r * 0.012), Qt.SolidLine, Qt.RoundCap))
+        p.drawLine(QPointF(0, -hub * 0.82), QPointF(0, -hub * 0.5))
+        p.restore()
         # Fixed pointer at the top.
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor(COLORS["red"]))
-        tip = QPointF(c.x(), c.y() - r * 0.84)
-        p.drawPolygon([tip, QPointF(c.x() - r * 0.06, c.y() - r * 0.99),
-                       QPointF(c.x() + r * 0.06, c.y() - r * 0.99)])
+        p.setBrush(QColor(COLORS["butter"]))
+        tip = QPointF(c.x(), c.y() - r + 3)
+        half = POINTER * 0.48
+        p.drawPolygon([tip, tip + QPointF(-half, -POINTER), tip + QPointF(half, -POINTER)])
         p.end()
 
 
 class SafeCrackerWidget(GameWidget):
     TITLE = "Safe Cracker"
-    INSTRUCTIONS = ("Find three numbers: RIGHT, LEFT, RIGHT. Drag the dial, or use ← → for one "
-                    "notch. Soft beeps mean you're close; a click and a wobble mean you're on it: reverse to lock it in. "
-                    "Go one past and you start over. 90 seconds.")
+    INSTRUCTIONS = ("Find three numbers: right, left, right. Drag the dial, or use ← → for one "
+                    "notch. Soft beeps mean you're close; a click and a wobble mean you're on "
+                    "it: reverse to lock it in. Go one past and you start over.")
+    PANEL_WIDTH = 360
+    DIAL = None          # this game has a real one
     TIME_LIMIT = 90
     MUSIC_LEVEL = 0.15  # quiet, so you can hear the click
 
@@ -138,25 +136,29 @@ class SafeCrackerWidget(GameWidget):
         super().__init__(progress_label, parent)
         self.setFocusPolicy(Qt.StrongFocus)
 
-    def build(self, body: QVBoxLayout) -> None:
+    def build(self, panel: QVBoxLayout, stage: QVBoxLayout) -> None:
+        panel.addStretch(1)
+        self.message = self.label("", "safe-message", px=15, color="secondary")
+        panel.addWidget(self.message)
+        panel.addSpacing(14)
+        self.status = self.label("", "safe-status", px=24, maker=display_font, weight=700)
+        panel.addWidget(self.status)
+        panel.addSpacing(18)
+        self.segments = Segments(3, 0)
+        panel.addWidget(self.segments)
+        panel.addSpacing(30)
         self.dial = SafeDial(self)
-        body.addWidget(self.dial, 1)
-        self.status = QLabel(objectName="safe-status", alignment=Qt.AlignCenter)
-        self.status.setStyleSheet(f"color: {COLORS['butter']}; font-size: 20px; font-weight: 800;")
-        body.addWidget(self.status)
-        self.message = QLabel(objectName="safe-message", alignment=Qt.AlignCenter)
-        self.message.setStyleSheet(f"color: {COLORS['pink']}; min-height: 22px;")
-        body.addWidget(self.message)
+        stage.addWidget(self.dial, 1)
         self.refresh()
 
     def refresh(self) -> None:
         m = self.model
-        dots = " ".join("●" if i < m.step else "○" for i in range(3))
+        self.segments.show_progress(3 if m.opened else m.step)
         if m.opened:
-            self.status.setText(f"🔓 Open!   {dots}")
+            self.status.setText("Open!")
         else:
-            way = "RIGHT ▸" if m.direction > 0 else "◂ LEFT"
-            self.status.setText(f"Number {m.step + 1} of 3: turn {way}   {dots}")
+            way = "right" if m.direction > 0 else "left"
+            self.status.setText(f"Number {m.step + 1} of 3: turn {way}")
         self.dial.update()
 
     def turn(self, delta: int) -> str:

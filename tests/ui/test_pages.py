@@ -157,8 +157,9 @@ def test_unlock_good_file_starts_gauntlet(qtbot, tmp_path):
 def test_home_shows_welcome_mascot_and_speech(qtbot):
     page = show(qtbot, HomePage())
     texts = " ".join(label.text() for label in page.findChildren(QLabel))
-    assert "Welcome to Not-Cryptography 101!" in texts
-    assert "toddler with a stick" in texts
+    assert "Welcome to Not-Cryptography 101!" in " ".join(texts.split())
+    assert "Military-grade file locking, powered by misery." in texts
+    assert "toddler" not in texts and "*" not in texts
     assert "i scramble files" in texts
     mascot = page.findChild(QLabel, "mascot")
     assert mascot.pixmap() is not None and not mascot.pixmap().isNull()

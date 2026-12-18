@@ -72,20 +72,21 @@ def mute_button(w):
 def test_mute_button_sits_in_the_top_right_corner(qtbot):
     w = make_window(qtbot)
     b = mute_button(w)
-    assert b.isVisible() and b.text() == "🔊"
+    assert b.isVisible() and b.icon_name == "speaker"
     pos = b.mapTo(w, b.rect().topRight())
     assert pos.x() > w.width() - 60 and pos.y() < 60
+    assert b.accessibleName() == "Mute sound"
 
 
 def test_clicking_mute_silences_and_is_remembered(qtbot):
     w = make_window(qtbot)
     qtbot.mouseClick(mute_button(w), Qt.LeftButton)
-    assert audio.is_muted() and mute_button(w).text() == "🔇"
+    assert audio.is_muted() and mute_button(w).icon_name == "speaker-off"
     audio._mixer.muted = False                # a fresh run…
     w2 = make_window(qtbot)                   # …reads the saved setting
-    assert audio.is_muted() and mute_button(w2).text() == "🔇"
+    assert audio.is_muted() and mute_button(w2).icon_name == "speaker-off"
     qtbot.mouseClick(mute_button(w2), Qt.LeftButton)
-    assert not audio.is_muted() and mute_button(w2).text() == "🔊"
+    assert not audio.is_muted() and mute_button(w2).icon_name == "speaker"
 
 
 def test_m_key_toggles_mute(qtbot):

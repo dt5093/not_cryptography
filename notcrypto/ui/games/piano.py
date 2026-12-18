@@ -5,13 +5,15 @@ from __future__ import annotations
 import random
 
 from PySide6.QtCore import QPoint, QRect, QRectF, Qt, QTimer
-from PySide6.QtGui import QColor, QFont, QKeyEvent, QMouseEvent, QPainter, QPaintEvent
-from PySide6.QtWidgets import QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtGui import (QColor, QKeyEvent, QMouseEvent, QPainter, QPainterPath, QPaintEvent,
+                           QPen)
+from PySide6.QtWidgets import QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
 
 from notcrypto import audio
 from notcrypto.games.piano import KEYMAP, MELODIES, Melody, PianoModel, key_letters
 from notcrypto.ui.games.base import GameWidget
-from notcrypto.ui.theme import COLORS
+from notcrypto.ui.theme import COLORS, display_font, mono_font
+from notcrypto.ui.vault import Button, Segments
 
 WHITE = ["a", "s", "d", "f", "g", "h", "j", "k", "l", ";"]
 BLACK_AFTER = {"a": "w", "s": "e", "f": "t", "g": "y", "h": "u", "k": "o", "l": "p"}
@@ -32,6 +34,15 @@ def mercy_text() -> str:
     return MERCY_TITLE + "\n\n" + "\n".join(rows)
 
 
+def _key_shape(r: QRectF, radius: float) -> QPainterPath:
+    """A piano key: square at the top, rounded at the bottom."""
+    path = QPainterPath()
+    path.setFillRule(Qt.WindingFill)
+    path.addRoundedRect(r, radius, radius)
+    path.addRect(r.adjusted(0, 0, 0, -2 * radius))
+    return path.simplified()
+
+
 class PianoKeys(QWidget):
     def __init__(self, game: "PianoWidget") -> None:
         super().__init__()
@@ -42,10 +53,10 @@ class PianoKeys(QWidget):
         self.setMinimumSize(400, 160)
 
     def _keyboard_rect(self) -> QRect:
-        # Keep a piano-ish shape: about 3.2 times as wide as tall, centered.
-        w = min(self.width(), int(self.height() * 3.2))
-        h = min(self.height(), int(w / 3.2))
-        return QRect((self.width() - w) // 2, (self.height() - h) // 2, w, h)
+        # Fill the width, but keep a piano-ish shape: 2.7 to 5 times as wide as tall.
+        w = min(self.width(), int(self.height() * 5))
+        h = min(self.height(), int(w / 2.7))
+        return QRect((self.width() - w) // 2, 0, w, h)
 
     def key_rect(self, letter: str) -> QRect:
         kb = self._keyboard_rect()
@@ -73,24 +84,25 @@ class PianoKeys(QWidget):
     def paintEvent(self, event: QPaintEvent) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        font = QFont(self.font())
-        font.setBold(True)
-        font.setPixelSize(max(10, self.key_rect("a").width() // 4))
-        p.setFont(font)
         for letter in WHITE:
             r = QRectF(self.key_rect(letter)).adjusted(2, 0, -2, 0)
             p.setPen(Qt.NoPen)
-            p.setBrush(QColor(COLORS["butter"] if letter == self.lit else "#f7f3ff"))
-            p.drawRoundedRect(r, 10, 10)
+            p.setBrush(QColor(COLORS["pink"] if letter == self.lit else COLORS["text"]))
+            p.drawPath(_key_shape(r, 6))
             p.setPen(QColor(COLORS["ink"]))
-            p.drawText(r.adjusted(0, 0, 0, -12), Qt.AlignHCenter | Qt.AlignBottom, letter.upper())
+            p.setFont(display_font(min(24, r.width() * 0.24), weight=700))
+            p.drawText(r.adjusted(0, 0, 0, -min(18, r.height() * .06)),
+                       Qt.AlignHCenter | Qt.AlignBottom, letter.upper())
         for letter in BLACK_AFTER.values():
             r = QRectF(self.key_rect(letter))
-            p.setPen(Qt.NoPen)
-            p.setBrush(QColor(COLORS["butter"] if letter == self.lit else COLORS["ink"]))
-            p.drawRoundedRect(r, 8, 8)
-            p.setPen(QColor(COLORS["ink"] if letter == self.lit else COLORS["lavender"]))
-            p.drawText(r.adjusted(0, 0, 0, -8), Qt.AlignHCenter | Qt.AlignBottom, letter.upper())
+            lit = letter == self.lit
+            p.setPen(QPen(QColor(COLORS["bg"]), 1))
+            p.setBrush(QColor(COLORS["pink"] if lit else COLORS["raised"]))
+            p.drawPath(_key_shape(r, 5))
+            p.setPen(QColor(COLORS["ink"] if lit else COLORS["text"]))
+            p.setFont(display_font(min(19, r.width() * 0.32), weight=700))
+            p.drawText(r.adjusted(0, 0, 0, -min(14, r.height() * .07)),
+                       Qt.AlignHCenter | Qt.AlignBottom, letter.upper())
         p.end()
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
@@ -100,6 +112,10 @@ class PianoKeys(QWidget):
 
 
 class PianoWidget(GameWidget):
+    SIDE = "top"
+    PANEL_MARGINS = (40, 44, 40, 30)
+    STAGE_MARGINS = (40, 28, 40, 36)
+    DIAL = (860, 160, 900, 0.36)
     TITLE = "On-Screen Piano"
     INSTRUCTIONS = ("Play the mystery melody: click the keys or type their letters. "
                     "One wrong note and it's from the top.")
@@ -121,29 +137,44 @@ class PianoWidget(GameWidget):
         else:
             QTimer.singleShot(int(boot_seconds * 1000 / len(BOOT_LINES)), self, self._boot_tick)
 
-    def build(self, body: QVBoxLayout) -> None:
-        self.boot = QLabel(objectName="piano-boot")
-        self.boot.setStyleSheet(f"color: {COLORS['mint']}; font-family: Menlo, Consolas, monospace;")
-        body.addWidget(self.boot, 0, Qt.AlignHCenter)
-        self.sheet = QLabel(mercy_text(), objectName="piano-sheet")
-        self.sheet.setStyleSheet(f"color: {COLORS['lavender']}; font-family: Menlo, Consolas, "
-                                 "monospace; font-size: 14px; padding-bottom: 10px;")
-        self.sheet.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        self.sheet.hide()
-        body.addWidget(self.sheet, 0, Qt.AlignHCenter)
-        self.hint = QLabel(objectName="piano-hint", alignment=Qt.AlignCenter, wordWrap=True)
-        self.hint.setStyleSheet(f"color: {COLORS['butter']}; font-size: 17px; font-weight: 700;")
-        body.addWidget(self.hint)
-        self.mercy = QPushButton("📜 Mercy sheet", objectName="piano-mercy")
-        self.mercy.setProperty("kind", "ghost")
+    def build(self, panel: QVBoxLayout, stage: QVBoxLayout) -> None:
+        self.boot = self.label("\n".join([" "] * len(BOOT_LINES)), "piano-boot", px=13,
+                               color="secondary", maker=mono_font)
+        panel.addWidget(self.boot)
+        self.hint_title = self.label("Hint", px=15, color="secondary")
+        panel.addWidget(self.hint_title)
+        panel.addSpacing(8)
+        self.hint = self.label("", "piano-hint", px=22, maker=display_font, weight=600, width=100)
+        panel.addWidget(self.hint)
+        panel.addSpacing(20)
+        panel.addStretch(1)
+        self.mercy = Button("Mercy sheet", "piano-mercy", "outline", "notes", height=48)
         self.mercy.setFocusPolicy(Qt.NoFocus)
         self.mercy.clicked.connect(self.toggle_mercy)
-        body.addWidget(self.mercy, 0, Qt.AlignHCenter)
+        panel.addWidget(self.mercy, 0, Qt.AlignLeft)
+
+        self.sheet = self.label(mercy_text(), "piano-sheet", px=13, maker=mono_font, wrap=False)
+        self.sheet.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.sheet.setContentsMargins(0, 0, 0, 18)
+        self.sheet.hide()
+        stage.addWidget(self.sheet)
+        row = QHBoxLayout()
+        row.setSpacing(20)
+        self.segments = Segments(len(self.model.melody.notes), 0)
+        row.addWidget(self.segments, 1)
+        self.status = self.label("", "piano-status", px=15, color="secondary", wrap=False)
+        row.addWidget(self.status)
+        stage.addLayout(row)
+        stage.addSpacing(16)
         self.keys = PianoKeys(self)
-        body.addWidget(self.keys, 1)
-        self.progress = QLabel(objectName="piano-progress", alignment=Qt.AlignCenter)
-        self.progress.setStyleSheet(f"color: {COLORS['pink']}; font-size: 20px;")
-        body.addWidget(self.progress)
+        stage.addWidget(self.keys, 1)
+        self._show_hint(False)
+
+    def _show_hint(self, show: bool) -> None:
+        self.boot.setVisible(not show)
+        self.hint_title.setVisible(show)
+        self.hint.setVisible(show)
+        self.mercy.setVisible(show)
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
@@ -152,13 +183,13 @@ class PianoWidget(GameWidget):
     def toggle_mercy(self) -> None:
         showing = not self.sheet.isVisible()
         self.sheet.setVisible(showing)
-        self.boot.setVisible(not showing)
-        self.mercy.setText("Hide mercy sheet" if showing else "📜 Mercy sheet")
+        self.mercy.setText("Hide mercy sheet" if showing else "Mercy sheet")
         self.setFocus()
 
     def _boot_tick(self) -> None:
         self._boot_step += 1
-        self.boot.setText("\n".join(BOOT_LINES[: self._boot_step]))
+        shown = BOOT_LINES[: self._boot_step]
+        self.boot.setText("\n".join(shown + [" "] * (len(BOOT_LINES) - len(shown))))
         if self._boot_step >= len(BOOT_LINES):
             self._finish_boot()
         else:
@@ -166,14 +197,13 @@ class PianoWidget(GameWidget):
 
     def _finish_boot(self) -> None:
         self.booted = True
-        self.boot.setText("\n".join(BOOT_LINES))
-        self.hint.setText(f"Hint: {self.model.melody.hint}")
+        self.hint.setText(self.model.melody.hint)
+        self._show_hint(True)
         self._status("")
 
     def _status(self, message: str) -> None:
-        total = len(self.model.melody.notes)
-        dots = "●" * self.model.progress + "○" * (total - self.model.progress)
-        self.progress.setText(f"{dots}\n{message}" if message else dots)
+        self.segments.show_progress(self.model.progress)
+        self.status.setText(message)
 
     def play(self, letter: str) -> None:
         if not self.booted or self.is_finished or letter not in KEYMAP:
@@ -187,7 +217,7 @@ class PianoWidget(GameWidget):
         if result == "done":
             self.win()
         elif result == "wrong":
-            self._status("✗ Wrong. From the top.")
+            self._status("Wrong. From the top.")
         else:
             self._status(note)
 

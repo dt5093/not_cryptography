@@ -40,6 +40,9 @@ def pyinstaller_args(name: str, mac: bool) -> list[str]:
         "--clean",
         "--collect-submodules", "notcrypto",
         "--add-data", f"{ROOT / 'assets' / 'icon.png'}{os.pathsep}assets",
+        "--add-data", f"{ROOT / 'assets' / 'mascot.png'}{os.pathsep}assets",
+        "--add-data", f"{ROOT / 'assets' / 'fonts'}{os.pathsep}assets/fonts",
+        "--add-data", f"{ROOT / 'assets' / 'loteria'}{os.pathsep}assets/loteria",
         "--add-data", f"{ROOT / 'assets' / 'music'}{os.pathsep}assets/music",
         "--add-data", f"{ROOT / 'assets' / 'piano'}{os.pathsep}assets/piano",
     ]

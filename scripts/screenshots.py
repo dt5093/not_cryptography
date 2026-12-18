@@ -8,17 +8,58 @@ from __future__ import annotations
 import os
 import random
 import sys
+import tempfile
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("NOTCRYPTO_SILENT", "1")
+os.environ["NC101_MOTION"] = "none"
+os.environ["NC101_HOME"] = tempfile.mkdtemp()      # never read this computer's real settings
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from notcrypto.app import make_app  # noqa: E402
+from notcrypto.enigma import random_settings  # noqa: E402
+from notcrypto.games.piano import KEYMAP  # noqa: E402
+from notcrypto.ui.dialogs import DecryptDialog, MasterChoiceDialog, MasterKeyDialog  # noqa: E402
 from notcrypto.ui.games import GAME_WIDGETS  # noqa: E402
 from notcrypto.ui.window import MainWindow  # noqa: E402
 
 SIZES = [(1100, 800), (900, 680)]
+
+
+def play_a_bit(game_id: str, game) -> None:
+    """Get each game into the middle of things."""
+    if game_id == "minesweeper":
+        game.handle_result(game.model.reveal(9, 7))
+        for x, y in ((0, 0), (1, 3), (20, 5)):
+            game.model.toggle_flag(x, y)
+        game.update_counter()
+    elif game_id == "safecracker":
+        n = 0
+        while game.model.step == 0 and n < 200:
+            game.turn(+1 if game.last_result != "click" else -1)
+            n += 1
+        game.advance(18)
+    elif game_id == "colorbynumber":
+        for y in range(8):
+            for x in range(game.grid.cols):
+                game.model.paint(x, y, game.model.target[y][x])
+        game.select(3)
+    elif game_id == "piano":
+        game.play(next(k for k, n in KEYMAP.items() if n == game.model.melody.notes[0]))
+    elif game_id == "pleasewait":
+        game.model.pos = 0.37
+        game.refresh()
+    elif game_id == "loteria":
+        game._timer.stop()
+        game.advance(1.6)
+        for _ in range(11):
+            cell = game.game.you.where(game.game.current)
+            if cell:
+                game.mark(*cell)
+            game.advance(3.01)
+        game.game.opponents[0].line = "abuela my phone is at 4%"
+        game.refresh()
 
 
 def main(out: Path) -> None:
@@ -28,27 +69,59 @@ def main(out: Path) -> None:
         window = MainWindow(rng=random.Random(1), fast=True)
         window.resize(w, h)
         window.show()
-        for name in ("terms", "download", "home", "lock", "unlock"):
+
+        def shot(name: str, widget=window) -> None:
+            app.processEvents()
+            widget.grab().save(str(out / f"{name}-{w}.png"))
+
+        for name in ("terms", "home", "lock", "unlock"):
             window.show_page(name)
-            app.processEvents()
-            window.grab().save(str(out / f"page-{name}-{w}.png"))
+            shot(f"page-{name}")
+        window.page("lock")._done((Path("/Users/you/Documents/holiday-photos.zip.annoyed"),
+                                   random_settings(random.Random(1))))
+        window.show_page("lock")
+        shot("page-locked")
+        download = window.page("download")
+        download.run_s = 1e6
+        download.start()
+        download._t0 -= 0.62 * 1e6
+        download._tick()
+        window.show_page("download")
+        shot("page-download")
+        download._timer.stop()
+
         gauntlet = window.page("gauntlet")
+        gauntlet.gauntlet.index = 2
+        gauntlet.failures = 1
+        gauntlet.lobby.home_button.hide()
+        gauntlet._announce("Nice. Don't get cocky.")
+        window.show_page("gauntlet")
+        shot("page-lobby")
+        gauntlet._finished("Unlocked. holiday-photos.zip is back.",
+                           Path("/Users/you/Documents/holiday-photos.zip"))
+        shot("page-unlocked")
         for game_id, cls in GAME_WIDGETS.items():
-            kw = {"rng": random.Random(1)} if game_id in ("minesweeper", "safecracker", "colorbynumber") else {}
+            kw = {"rng": random.Random(1)} if game_id != "pleasewait" else {}
             if game_id == "piano":
-                kw = {"rng": random.Random(1), "boot_seconds": 0}
-            game = cls(progress_label="Game 3/5", **kw)
+                kw["boot_seconds"] = 0
+            game = cls(progress_label="Game 3/6", **kw)
             gauntlet.inner.addWidget(game)
-            gauntlet.inner.setCurrentWidget(game)
-            window.show_page("gauntlet")
+            gauntlet.inner.change_to(game)
             app.processEvents()
-            if game_id == "minesweeper":
-                game.handle_result(game.model.reveal(9, 7))
-                game.update_counter()
-                app.processEvents()
-            window.grab().save(str(out / f"game-{game_id}-{w}.png"))
+            play_a_bit(game_id, game)
+            shot(f"game-{game_id}")
+            if game_id == "piano":
+                game.toggle_mercy()
+                shot("game-piano-sheet")
             gauntlet.inner.removeWidget(game)
             game.deleteLater()
+        if w == SIZES[0][0]:
+            for name, dialog in (("decrypt", DecryptDialog(window, "holiday-photos.zip.annoyed")),
+                                 ("master-set", MasterKeyDialog(window, None, False)),
+                                 ("master-choice", MasterChoiceDialog(window, True))):
+                dialog.show()
+                shot(f"dialog-{name}", dialog)
+                dialog.close()
         window.close()
     print(f"saved to {out}")
 

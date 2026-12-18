@@ -46,7 +46,7 @@ def test_gauntlet_win_all_restores_file_and_removes_annoyed(qtbot, monkeypatch, 
     w.open_locked_file(path, ask=False)
     qtbot.waitUntil(lambda: (tmp_path / "a.txt").exists() and not path.exists(), timeout=10000)
     assert (tmp_path / "a.txt").read_text() == "secret"
-    qtbot.waitUntil(lambda: "UNLOCKED" in g_message(w), timeout=5000)
+    qtbot.waitUntil(lambda: "Unlocked" in g_message(w), timeout=5000)
     assert not w.page("gauntlet").running
 
 

@@ -6,7 +6,7 @@ import random
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtWidgets import QLabel, QPushButton, QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from notcrypto import audio
 from notcrypto.fileformat import CorruptFileError, unlock_file
@@ -14,8 +14,50 @@ from notcrypto.gauntlet import Gauntlet, new_gauntlet
 from notcrypto.ui import games
 from notcrypto.ui.art import GAME_NAMES
 from notcrypto.ui.games.base import GameWidget
-from notcrypto.ui.theme import COLORS
+from notcrypto.ui.theme import COLORS, display_font, text_font
+from notcrypto.ui.vault import Button, FadeStack, PathBox, Segments, VaultScreen, short_name
 from notcrypto.ui.worker import run_in_thread
+
+
+class Lobby(VaultScreen):
+    """Between games: how far you've got on the glass, what's next in the middle of the dial."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.status = self.label("", "g-status", px=15, color="secondary")
+        self.panel.addWidget(self.status)
+        self.panel.addSpacing(10)
+        self.panel.addWidget(self.heading("The gauntlet", px=50))
+        self.panel.addSpacing(28)
+        self.message = self.label("", "g-message", px=20, weight=500)
+        self.message.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.panel.addWidget(self.message)
+        self.panel.addSpacing(10)
+        self.where = PathBox()
+        self.panel.addWidget(self.where)
+        self.panel.addStretch(1)
+        self.failures = self.label("", "g-failures", px=15, color="secondary")
+        self.panel.addWidget(self.failures)
+        self.panel.addSpacing(16)
+        self.segments = Segments(6, 0)
+        self.panel.addWidget(self.segments)
+        self.home_button = Button("Back to home", "g-home")
+        self.panel.addSpacing(24)
+        self.panel.addWidget(self.home_button, 0, Qt.AlignLeft)
+        self.home_button.hide()
+
+        self.stage.addStretch(1)
+        self.above = self.label("", "g-above", px=16, color="secondary")
+        self.name = self.label("", "g-next", px=34, maker=display_font)
+        for lab in (self.above, self.name):
+            lab.setAlignment(Qt.AlignCenter)
+            self.stage.addWidget(lab)
+        self.stage.addStretch(1)
+
+    def show_next(self, above: str, name: str) -> None:
+        self.above.setText(above)
+        self.above.setVisible(bool(above))
+        self.name.setText(name)
 
 
 class GauntletPage(QWidget):
@@ -37,34 +79,24 @@ class GauntletPage(QWidget):
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
-        self.message = QLabel(objectName="g-message", alignment=Qt.AlignCenter, wordWrap=True)
-        self.message.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        self.message.setStyleSheet(f"color: {COLORS['butter']}; font-size: 18px; font-weight: 700;"
-                                   " padding: 6px;")
-        self.notice_label = QLabel(objectName="g-notice", alignment=Qt.AlignCenter, wordWrap=True)
+        self.inner = FadeStack()
+        outer.addWidget(self.inner)
+
+        # A note that floats over whatever is on screen, even a game.
+        self.notice_label = QLabel(self, objectName="g-notice", alignment=Qt.AlignCenter,
+                                   wordWrap=True)
+        self.notice_label.setFont(text_font(16, 600))
         self.notice_label.setStyleSheet(f"background: {COLORS['butter']}; color: {COLORS['ink']};"
-                                        " font-weight: 800; padding: 8px;")
+                                        " padding: 12px 20px; border-radius: 4px;")
+        self.notice_label.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.notice_label.hide()
-        outer.addWidget(self.notice_label)
-        self.inner = QStackedWidget()
-        outer.addWidget(self.inner, 1)
         self._notice_timer = QTimer(self, singleShot=True, interval=5000)
         self._notice_timer.timeout.connect(self.notice_label.hide)
 
-        self.lobby = QWidget()
-        lay = QVBoxLayout(self.lobby)
-        lay.addStretch(1)
-        head = QLabel("⚔  THE GAUNTLET  ⚔", alignment=Qt.AlignCenter)
-        head.setStyleSheet(f"color: {COLORS['pink']}; font-size: 34px; font-weight: 900;")
-        lay.addWidget(head)
-        self.status = QLabel(objectName="g-status", alignment=Qt.AlignCenter)
-        self.status.setStyleSheet(f"color: {COLORS['lavender']}; font-size: 18px;")
-        lay.addWidget(self.status)
-        lay.addWidget(self.message)
-        self.home_button = QPushButton("Back to home", objectName="g-home")
+        self.lobby = Lobby()
+        self.status, self.message = self.lobby.status, self.lobby.message
+        self.home_button = self.lobby.home_button
         self.home_button.clicked.connect(self.home.emit)
-        lay.addWidget(self.home_button, 0, Qt.AlignHCenter)
-        lay.addStretch(2)
         self.inner.addWidget(self.lobby)
 
     # Starting ---------------------------------------------------------------
@@ -77,6 +109,7 @@ class GauntletPage(QWidget):
         self._start_waiting = False
         self._drop_game()
         self.home_button.hide()
+        self.lobby.where.show_path(None)
         self._announce("Get ready…")
         self._later(self._start_next)
 
@@ -87,7 +120,10 @@ class GauntletPage(QWidget):
     def _announce(self, message: str) -> None:
         n, total = self.gauntlet.progress
         name = GAME_NAMES.get(self.gauntlet.current, "?") if not self.gauntlet.done else "-"
-        self.status.setText(f"Game {n}/{total}: {name}\nFailures so far: {self.failures}")
+        self.status.setText(f"Game {n}/{total}")
+        self.lobby.failures.setText(f"Failures so far: {self.failures}")
+        self.lobby.segments.show_progress(n - 1, total)
+        self.lobby.show_next("Next up", name)
         self.message.setText(message)
 
     def _start_next(self) -> None:
@@ -101,12 +137,12 @@ class GauntletPage(QWidget):
         game.finished.connect(lambda won, g=game: self._on_result(g, won))
         self.current_game = game
         self.inner.addWidget(game)
-        self.inner.setCurrentWidget(game)
+        self.inner.change_to(game)
         game.setFocus()
 
     def _drop_game(self) -> None:
         game, self.current_game = self.current_game, None
-        self.inner.setCurrentWidget(self.lobby)
+        self.inner.change_to(self.lobby)
         audio.play_music("lobby")
         audio.set_music_level(1.0)
         if game is not None:
@@ -128,11 +164,14 @@ class GauntletPage(QWidget):
             self.failures += 1
             message = f"You lost {lost_name}. Back you go."
         if self.gauntlet.done:
-            self.status.setText(f"All six games beaten!\nFailures along the way: {self.failures}")
+            self.status.setText("All six games beaten")
+            self.lobby.failures.setText(f"Failures along the way: {self.failures}")
+            self.lobby.segments.show_progress(6, 6)
+            self.lobby.show_next("", "Unlocking")
             self.message.setText("Running the Enigma backwards…")
             path = self.path
             run_in_thread(lambda: unlock_file(path, remove_locked=True),
-                          lambda out: self._finished(f"🎉 UNLOCKED 🎉\n\nYour file is at:\n{out}"),
+                          lambda out: self._finished(f"Unlocked. {short_name(out.name)} is back.", out),
                           lambda e: self._finished(f"After all that, the file is broken: {e}"
                                                    if isinstance(e, (CorruptFileError, OSError))
                                                    else f"Something went wrong: {e}"))
@@ -140,9 +179,11 @@ class GauntletPage(QWidget):
         self._announce(message)
         self._later(self._start_next)
 
-    def _finished(self, message: str) -> None:
+    def _finished(self, message: str, out: Path | None = None) -> None:
         self.running = False
         self.message.setText(message)
+        self.lobby.where.show_path(out)
+        self.lobby.show_next("", "Open" if out else "Stuck")
         self.home_button.show()
 
     # Master key -------------------------------------------------------------
@@ -166,11 +207,23 @@ class GauntletPage(QWidget):
         self._run_id += 1
         self._drop_game()
         self.status.setText("Master key used. The games have been skipped.")
-        self._finished(f"🔓 FORCE DE-ENCRYPTED 🔓\n\nYour file is at:\n{out}")
+        self._finished(f"Force de-encrypted. {short_name(out.name)} is back.", out)
 
     def notice(self, text: str) -> None:
         """Show a message even while a game is on screen."""
         self.message.setText(text)
         self.notice_label.setText(text)
+        self._place_notice()
         self.notice_label.show()
+        self.notice_label.raise_()
         self._notice_timer.start()
+
+    def _place_notice(self) -> None:
+        width = min(480, self.width() - 48)
+        height = self.notice_label.heightForWidth(width)
+        self.notice_label.setGeometry((self.width() - width) // 2, self.height() - height - 24,
+                                      width, height)
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._place_notice()

@@ -1,12 +1,14 @@
-"""What every game shares: the pink header with its countdown, the instructions, and a
+"""What every game shares: the frosted panel with its title, instructions and countdown, and a
 `finished` signal that fires exactly once."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import QElapsedTimer, Qt, QTimer, Signal
-from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
+from PySide6.QtCore import QElapsedTimer, QTimer, Signal
+from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
 from notcrypto import audio
+from notcrypto.ui.theme import mono_font
+from notcrypto.ui.vault import VaultScreen
 
 TICK_MS = 100
 
@@ -18,7 +20,7 @@ def format_seconds(seconds: float) -> str:
     return f"{h}:{m:02d}:{s:02d}" if h else f"{m:02d}:{s:02d}"
 
 
-class GameWidget(QWidget):
+class GameWidget(VaultScreen):
     finished = Signal(bool)
 
     TITLE: str = ""
@@ -27,6 +29,11 @@ class GameWidget(QWidget):
     MUSIC: str = "games"        # which track plays during this game (see notcrypto.audio)
     MUSIC_LEVEL: float = 1.0    # 0 pauses it, e.g. when you need to hear the game
 
+    PANEL_WIDTH = 340
+    PANEL_MARGINS = (36, 44, 36, 36)
+    STAGE_MARGINS = (32, 32, 32, 32)
+    DIAL = (1100, 800, 900, 0.09)    # out of the way, in the bottom corner
+
     def __init__(self, progress_label: str = "", parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.progress_label = progress_label
@@ -34,22 +41,37 @@ class GameWidget(QWidget):
         self.is_finished = False
         self._elapsed = 0.0
 
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.setSpacing(0)
-        self.header = QLabel(objectName="game-header", alignment=Qt.AlignCenter)
-        outer.addWidget(self.header)
-        self.instructions = QLabel(self.INSTRUCTIONS, objectName="game-instructions",
-                                   alignment=Qt.AlignCenter, wordWrap=True)
-        outer.addWidget(self.instructions)
+        # A wide game's panel has two columns: title and instructions, then its own controls.
+        about, controls = self.panel, self.panel
+        if self.SIDE == "top":
+            row, about, controls = QHBoxLayout(), QVBoxLayout(), QVBoxLayout()
+            row.setSpacing(56)
+            about.setSpacing(0)      # or they'd inherit the row's 56
+            controls.setSpacing(0)
+            row.addLayout(about, 5)
+            row.addLayout(controls, 6)
+            controls.setContentsMargins(0, 0, 44, 0)      # clear of the sound button
+            self.panel.addLayout(row)
+        self.progress_text = self.label(self.progress_label, "game-progress", px=15,
+                                        color="secondary")
+        self.header = self.heading(self.TITLE, "game-header",
+                                   px=40 if self.SIDE == "top" else 36)
+        self.instructions = self.label(self.INSTRUCTIONS, "game-instructions", px=15)
+        self.clock = self.label("", "game-clock", px=44, color="butter", maker=mono_font,
+                                wrap=False)
+        about.addWidget(self.progress_text)
+        about.addSpacing(10)
+        about.addWidget(self.header)
+        about.addSpacing(18)
+        about.addWidget(self.instructions)
         self.instructions.setVisible(bool(self.INSTRUCTIONS))
-        for label in (self.header, self.instructions):  # room for the 🔊 button, both sides
-            label.setContentsMargins(56, 0, 56, 0)
-        self.body = QVBoxLayout()
-        self.body.setContentsMargins(24, 8, 24, 24)
-        outer.addLayout(self.body, 1)
+        self.progress_text.setVisible(bool(self.progress_label))
 
-        self.build(self.body)
+        self.build(controls, self.stage)
+        if self.SIDE == "top":
+            about.addStretch(1)
+        self.panel.addWidget(self.clock)
+        self.clock.setVisible(self.TIME_LIMIT is not None)
         self._update_header()
 
         self._clock = QElapsedTimer()
@@ -63,23 +85,18 @@ class GameWidget(QWidget):
         audio.play_music(self.MUSIC)
         audio.set_music_level(self.MUSIC_LEVEL)
 
-    def build(self, body: QVBoxLayout) -> None:
-        """Subclasses add their widgets to `body`."""
+    def build(self, panel: QVBoxLayout, stage: QVBoxLayout) -> None:
+        """Subclasses add their words and buttons to `panel`, and the game itself to `stage`."""
 
     def time_left(self) -> float | None:
         if self.TIME_LIMIT is None:
             return None
         return max(0.0, self.TIME_LIMIT - self._elapsed)
 
-    def _header_text(self) -> str:
-        parts = [p for p in (self.progress_label, self.TITLE) if p]
-        left = self.time_left()
-        if left is not None:
-            parts.append(f"⏱ {format_seconds(left)}")
-        return "  ·  ".join(parts)
-
     def _update_header(self) -> None:
-        self.header.setText(self._header_text())
+        left = self.time_left()
+        if left is not None and self.clock.text() != format_seconds(left):
+            self.clock.setText(format_seconds(left))
 
     def _on_timer(self) -> None:
         self.advance(self._clock.restart() / 1000)
