@@ -167,6 +167,7 @@ class ColorByNumberWidget(GameWidget):
     def build(self, panel: QVBoxLayout, stage: QVBoxLayout) -> None:
         self.grid = PaintGrid(self)
         stage.addWidget(self.grid, 1)
+        panel.addSpacing(30)         # clear of the Save button
         panel.addStretch(1)
         row = QHBoxLayout()
         row.setSpacing(4)

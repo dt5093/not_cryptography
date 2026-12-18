@@ -13,6 +13,7 @@ from notcrypto.fileformat import CorruptFileError, unlock_file
 from notcrypto.gauntlet import Gauntlet, new_gauntlet
 from notcrypto.ui import games
 from notcrypto.ui.art import GAME_NAMES
+from notcrypto.ui.dialogs import NoDialog
 from notcrypto.ui.games.base import GameWidget
 from notcrypto.ui.theme import COLORS, display_font, text_font
 from notcrypto.ui.vault import Button, FadeStack, PathBox, Segments, VaultScreen, short_name
@@ -93,6 +94,14 @@ class GauntletPage(QWidget):
         self._notice_timer = QTimer(self, singleShot=True, interval=5000)
         self._notice_timer.timeout.connect(self.notice_label.hide)
 
+        # Save, next to the sound button for the whole run. It doesn't.
+        self.no_dialog: NoDialog | None = None
+        self.save_button = Button("Save", "save", "float", height=40)
+        self.save_button.setParent(self)
+        self.save_button.setFocusPolicy(Qt.NoFocus)
+        self.save_button.clicked.connect(self.save)
+        self.save_button.hide()
+
         self.lobby = Lobby()
         self.status, self.message = self.lobby.status, self.lobby.message
         self.home_button = self.lobby.home_button
@@ -109,6 +118,9 @@ class GauntletPage(QWidget):
         self._start_waiting = False
         self._drop_game()
         self.home_button.hide()
+        self.save_button.show()
+        self.save_button.raise_()
+        self._place_save()
         self.lobby.where.show_path(None)
         self._announce("Get ready…")
         self._later(self._start_next)
@@ -187,6 +199,27 @@ class GauntletPage(QWidget):
         self.lobby.where.show_path(out)
         self.lobby.show_next("", "Open" if out else "Stuck")
         self.home_button.show()
+        self.save_button.hide()
+
+    # Saving -----------------------------------------------------------------
+    def save(self) -> None:
+        game = self.current_game
+        self.hold()
+        if game is not None:
+            game.paused = True
+        self.no_dialog = NoDialog(self.window())
+        self.no_dialog.finished.connect(lambda _r: self._told_no(game))
+        self.no_dialog.open()
+
+    def _told_no(self, game: GameWidget | None) -> None:
+        if game is not None and game is self.current_game:
+            game.paused = False
+            game.setFocus()
+        self.release()
+
+    def _place_save(self) -> None:
+        self.save_button.adjustSize()
+        self.save_button.move(self.width() - 16 - 40 - 8 - self.save_button.width(), 16)
 
     # Master key -------------------------------------------------------------
     def hold(self) -> None:
@@ -230,3 +263,4 @@ class GauntletPage(QWidget):
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         self._place_notice()
+        self._place_save()

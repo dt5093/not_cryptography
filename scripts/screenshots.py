@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from notcrypto.app import make_app  # noqa: E402
 from notcrypto.enigma import random_settings  # noqa: E402
 from notcrypto.games.piano import KEYMAP  # noqa: E402
-from notcrypto.ui.dialogs import DecryptDialog, MasterChoiceDialog, MasterKeyDialog  # noqa: E402
+from notcrypto.ui.dialogs import DecryptDialog, MasterChoiceDialog, MasterKeyDialog, NoDialog  # noqa: E402
 from notcrypto.ui.games import GAME_WIDGETS  # noqa: E402
 from notcrypto.ui.window import MainWindow  # noqa: E402
 
@@ -96,10 +96,13 @@ def main(out: Path) -> None:
         gauntlet.lobby.home_button.hide()
         gauntlet._announce("Nice. Don't get cocky.")
         window.show_page("gauntlet")
+        gauntlet.save_button.show()
+        gauntlet.save_button.raise_()
         shot("page-lobby")
         gauntlet._finished("Unlocked. holiday-photos.zip is back.",
                            Path("/Users/you/Documents/holiday-photos.zip"))
         shot("page-unlocked")
+        gauntlet.save_button.show()
         for game_id, cls in GAME_WIDGETS.items():
             kw = {"rng": random.Random(1)} if game_id != "pleasewait" else {}
             if game_id == "piano":
@@ -116,7 +119,8 @@ def main(out: Path) -> None:
             gauntlet.inner.removeWidget(game)
             game.deleteLater()
         if w == SIZES[0][0]:
-            for name, dialog in (("decrypt", DecryptDialog(window, "holiday-photos.zip.annoyed")),
+            for name, dialog in (("no", NoDialog(window)),
+                                 ("decrypt", DecryptDialog(window, "holiday-photos.zip.annoyed")),
                                  ("master-set", MasterKeyDialog(window, None, False)),
                                  ("master-choice", MasterChoiceDialog(window, True))):
                 dialog.show()

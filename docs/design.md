@@ -113,9 +113,16 @@ sends you back one game**, or to the first game's restart if you're on game one.
   pop-ups; winning and losing; and Minesweeper, Color by Number, Please Wait and Lotería. Safe
   Cracker and the piano keep only their own sounds. Frequent sounds stay short and quiet, and the
   same one never starts twice within 50 ms, so dragging doesn't buzz.
+- The sound follows the computer's output: on a Mac, NC101 checks once a second and moves over when
+  headphones connect or disconnect. Elsewhere it reopens its stream if that stops.
 - No sound device means silence, never an error.
 
 - The Lotería caller speaks over the music, which dips to a quarter while he talks.
+
+## Save
+
+A Save button sits beside the sound button for the whole run. It opens a popup that says "No."
+Nothing is saved. The game waits behind the popup.
 
 ## Look
 

@@ -13,16 +13,17 @@ import sys
 import threading
 import wave
 from pathlib import Path
-from time import monotonic
+from time import monotonic, sleep
 
 import numpy as np
 
-from notcrypto import sounds
+from notcrypto import outputs, sounds
 
 SAMPLE_RATE = 22_050
 MUSIC_RMS = 0.07     # every track is scaled to about this loudness, under the effects
 FADE_SECONDS = 0.25  # level changes and track switches fade over this long
 EFFECT_GAIN = 0.3
+WATCH_SECONDS = 1.0   # how often to check whether headphones came or went
 REPEAT_SECONDS = 0.05  # the same effect never starts more often than this
 VOICE_DUCK = 0.25    # the music dips to this much of its volume while the caller speaks
 SHOUT = 55           # his "¡Lotería!"; clips 1-54 are the cards
@@ -123,6 +124,10 @@ class Mixer:
 _mixer = Mixer()
 _stream = None
 _disabled = False
+_opened_on: int | None = None   # the output device the stream was opened for
+_watching = False
+_retry_at = 0.0
+_failures = 0
 _cache: dict[str, np.ndarray] = {}
 _last_played: dict[str, float] = {}
 
@@ -137,27 +142,86 @@ def _silent() -> bool:
     return _disabled or os.environ.get("NOTCRYPTO_SILENT") == "1"
 
 
+def _open_stream(look_again: bool = False):
+    """Start playing on the computer's current output. The sound library only looks for devices
+    once, so after one comes or goes it has to be told to look again."""
+    backend = _load_backend()
+    if look_again:
+        backend._terminate()
+        backend._initialize()
+
+    def callback(outdata, frames, _time, _status):
+        outdata[:, 0] = _mixer.render(frames)
+
+    stream = backend.OutputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32",
+                                  callback=callback)
+    stream.start()
+    return stream
+
+
 def _ensure_stream() -> bool:
     """Open the one output stream the first time anything plays."""
-    global _stream, _disabled
+    global _stream, _disabled, _opened_on
     if _silent():
         return False
     if _stream is not None:
         return True
+    if _watching:
+        return False     # it's moving to another output right now
     try:
-        backend = _load_backend()
-
-        def callback(outdata, frames, _time, _status):
-            outdata[:, 0] = _mixer.render(frames)
-
-        _stream = backend.OutputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32",
-                                       callback=callback)
-        _stream.start()
-        return True
+        _opened_on = outputs.default_output()
+        _stream = _open_stream()
     except Exception:
         _disabled = True
         _stream = None
         return False
+    _start_watching()
+    return True
+
+
+# Following the output: headphones connect, and the sound moves to them -----------------
+
+def _start_watching() -> None:
+    global _watching
+    _watching = True
+    threading.Thread(target=_watch, name="nc101-output", daemon=True).start()
+
+
+def _watch() -> None:
+    while True:
+        sleep(WATCH_SECONDS)
+        try:
+            _check_output(monotonic())
+        except Exception:
+            pass    # sound is best effort; look again next time
+
+
+def _check_output(now: float) -> None:
+    """Move to the computer's current output if that has changed or ours has stopped. Runs off
+    the main thread, because Bluetooth can take a moment to open."""
+    global _stream, _opened_on, _retry_at, _failures
+    device = outputs.default_output()
+    if device == 0:
+        return      # nothing to play on; wait for something
+    moved = device is not None and device != _opened_on
+    stopped = _stream is None or not _stream.active
+    if not moved and not stopped:
+        return
+    if now < _retry_at:
+        return
+    old, _stream = _stream, None
+    if old is not None:
+        try:
+            old.abort()
+        except Exception:
+            pass    # its device may already be gone
+        old.close()
+    try:
+        _stream = _open_stream(look_again=True)
+        _opened_on, _failures, _retry_at = device, 0, 0.0
+    except Exception:
+        _failures += 1
+        _retry_at = now + min(30, 2 ** _failures)
 
 
 def _assets() -> Path:

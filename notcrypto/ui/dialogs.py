@@ -189,6 +189,31 @@ class MasterKeyDialog(QDialog):
         self.choice_dialog.open()
 
 
+class NoDialog(QDialog):
+    """What the Save button has to say."""
+
+    def __init__(self, parent: QWidget | None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle(TITLE)
+        self.setModal(True)
+        self.setFixedWidth(300)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(*MARGINS)
+        lay.setSpacing(26)
+        self.answer = _title("No.", "no-answer")
+        self.answer.setFont(display_font(64))
+        self.answer.setAlignment(Qt.AlignCenter)
+        lay.addWidget(self.answer)
+        self.ok = Button("OK", "no-ok")
+        self.ok.setDefault(True)
+        self.ok.clicked.connect(self.accept)
+        lay.addWidget(self.ok)
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        audio.play_sound("nope")
+
+
 class DecryptDialog(QDialog):
     """Shown when someone double-clicks a locked file."""
 
