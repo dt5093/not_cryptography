@@ -68,12 +68,14 @@ class MasterChoiceDialog(QDialog):
 
 
 class MasterKeyDialog(QDialog):
-    """Set the master key (first use), or use it on a file. Shown with open(), never exec()."""
+    """Set the master key (first use), or use it on a file or just to play a game.
+    Shown with open(), never exec()."""
 
     chosen = Signal(str, Path, str)
+    play_chosen = Signal()
 
     def __init__(self, parent: QWidget | None, path: Path | None, in_games: bool,
-                 can_skip: bool | None = None) -> None:
+                 can_skip: bool | None = None, can_play: bool = False) -> None:
         super().__init__(parent)
         self.can_skip = in_games if can_skip is None else can_skip
         self.setWindowTitle(TITLE)
@@ -82,6 +84,7 @@ class MasterKeyDialog(QDialog):
         self.path, self.in_games = path, in_games
         self.choice_dialog: MasterChoiceDialog | None = None
         self.mode = "unlock" if in_games or load_fingerprint() else "set"
+        self.play: Button | None = None
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(*MARGINS)
@@ -120,7 +123,13 @@ class MasterKeyDialog(QDialog):
             self.unlock = Button("Unlock", "mk-unlock")
             lay.addWidget(self.unlock)
             self.unlock.clicked.connect(self._check)
-            self.key.returnPressed.connect(self.unlock.click)
+            self.key.returnPressed.connect(self._enter)
+            if can_play:
+                self.play = Button("Just play a minigame", "mk-play", "outline")
+                lay.addWidget(self.play)
+                self.play.clicked.connect(self._check_to_play)
+        for b in self.findChildren(Button):
+            b.setAutoDefault(False)     # or Enter would press "Choose file…" as well
 
         self.message = Words("Esc to close.", "mk-message")
         self.message.setFont(text_font(15))
@@ -164,15 +173,41 @@ class MasterKeyDialog(QDialog):
             return self.path
         return clean_path(self.path_edit.text())
 
+    def _enter(self) -> None:
+        """Enter does what you've filled in: no file means you're here to play."""
+        wants_play = self.play is not None and not self.path_edit.text().strip()
+        (self.play if wants_play else self.unlock).click()
+
+    def _busy(self, busy: bool) -> None:
+        for b in (self.unlock, self.play):
+            if b is not None:
+                b.setEnabled(not busy)
+
+    def _check_to_play(self) -> None:
+        key = self.key.text()
+        self._busy(True)
+        self.show_message("Checking…")
+
+        def work() -> None:
+            if not matches(key, load_fingerprint() or {}):
+                raise WrongMasterKey("Wrong master key.")
+
+        def done(_r) -> None:
+            if self.isVisible():
+                self.accept()
+                self.play_chosen.emit()
+
+        run_in_thread(work, done, self._rejected)
+
     def _check(self) -> None:
         target, key = self._target(), self.key.text()
-        self.unlock.setEnabled(False)
+        self._busy(True)
         self.show_message("Checking…")
         run_in_thread(lambda: check_master(target, key),
                       lambda _r: self._accepted(target, key), self._rejected)
 
     def _rejected(self, e: Exception) -> None:
-        self.unlock.setEnabled(True)
+        self._busy(False)
         audio.play_sound("error")
         if isinstance(e, (WrongMasterKey, CorruptFileError)):
             self.show_message(str(e))
@@ -180,7 +215,7 @@ class MasterKeyDialog(QDialog):
             self.show_message(f"Couldn't open it: {getattr(e, 'strerror', None) or e}")
 
     def _accepted(self, target: Path, key: str) -> None:
-        self.unlock.setEnabled(True)
+        self._busy(False)
         if not self.isVisible():
             return
         self.show_message("Key accepted.")

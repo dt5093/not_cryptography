@@ -13,7 +13,7 @@ from notcrypto.ui.games import GAME_WIDGETS
 
 from .helpers import make_window
 
-PAGES = ["terms", "quiz", "download", "home", "lock", "unlock", "gauntlet"]
+PAGES = ["terms", "quiz", "download", "home", "lock", "unlock", "gauntlet", "arcade"]
 SIZES = [(1100, 800), (900, 680), (1500, 950)]
 EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u23E9-\u23FF\uFE0F]")
 
@@ -155,7 +155,7 @@ def test_loteria_messages_fit(qtbot):
 def test_popups_fit(qtbot):
     from notcrypto.ui.dialogs import DecryptDialog, MasterChoiceDialog, MasterKeyDialog
     for d in (DecryptDialog(None, "y" * 90 + ".annoyed"), MasterKeyDialog(None, None, False),
-              MasterChoiceDialog(None, True)):
+              MasterKeyDialog(None, None, False, can_play=True), MasterChoiceDialog(None, True)):
         qtbot.addWidget(d)
         d.show()
         qtbot.wait(5)

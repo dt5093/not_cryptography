@@ -123,6 +123,12 @@ sends you back one game**, or to the first game's restart if you're on game one.
 
 - The Lotería caller speaks over the music, which dips to a quarter while he talks.
 
+## Just play a minigame
+
+Ctrl+D, outside an unlocking run and once you're past the download, also offers "Just play a
+minigame". It needs this computer's master key but no file. You pick any of the six games; winning,
+losing or pressing Leave brings you back to the picker. Opening a locked file ends the game.
+
 ## Save
 
 A Save button sits beside the sound button for the whole run. It opens a popup that says "No."

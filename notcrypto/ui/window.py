@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QApplication, QMainWindow, QWidget
 from notcrypto import audio
 from notcrypto.fileformat import unlock_with_master
 from notcrypto.masterkey import load_fingerprint
+from notcrypto.ui.arcade import ArcadePage
 from notcrypto.ui.dialogs import MasterKeyDialog, SkipQuizDialog, ask_decrypt
 from notcrypto.ui.gauntlet import GauntletPage
 from notcrypto.ui.pages import DownloadPage, HomePage, LockPage, QuizPage, TermsPage, UnlockPage
@@ -46,6 +47,7 @@ class MainWindow(QMainWindow):
             "lock": LockPage(),
             "unlock": UnlockPage(),
             "gauntlet": GauntletPage(rng or random.Random(), fast),
+            "arcade": ArcadePage(),
         }
         for page in self._pages.values():
             self.stack.addWidget(page)
@@ -62,6 +64,7 @@ class MainWindow(QMainWindow):
         self.page("unlock").back.connect(lambda: self.show_page("home"))
         self.page("unlock").start_gauntlet.connect(self._start_gauntlet)
         self.page("gauntlet").home.connect(lambda: self.show_page("home"))
+        self.page("arcade").home.connect(lambda: self.show_page("home"))
 
         keys = ["Ctrl+D"] + (["Meta+D"] if sys.platform == "darwin" else [])
         self.master_shortcuts: list[QShortcut] = []
@@ -108,6 +111,7 @@ class MainWindow(QMainWindow):
         return self._pages[name]
 
     def show_page(self, name: str) -> None:
+        self.page("arcade").stop()      # a game for fun never outlives its page
         self.stack.change_to(self._pages[name])
         self._place_mute()
         if name != "gauntlet":
@@ -152,8 +156,15 @@ class MainWindow(QMainWindow):
         if gauntlet.running:
             gauntlet.notice(f"Finish unlocking {short_name(gauntlet.path.name, 40)} first")
             return
-        if ask and not ask_decrypt(self, path.name):
-            return
+        if ask:
+            game = self.page("arcade").current_game
+            if game is not None:
+                game.paused = True
+            yes = ask_decrypt(self, path.name)
+            if game is not None:
+                game.paused = False
+            if not yes:
+                return
         if self.ready:
             self._check_then_start(path)
         else:
@@ -162,7 +173,7 @@ class MainWindow(QMainWindow):
     # Master key -------------------------------------------------------------
     def current_game(self):
         g = self.page("gauntlet")
-        return g.current_game if g.running else None
+        return g.current_game if g.running else self.page("arcade").current_game
 
     def open_master_key(self) -> None:
         if self.master_dialog is not None and self.master_dialog.isVisible():
@@ -179,19 +190,21 @@ class MainWindow(QMainWindow):
         game = self.current_game()
         in_games = gauntlet.running and not gauntlet.forced
         dialog = MasterKeyDialog(self, gauntlet.path if in_games else None, in_games,
-                                 can_skip=game is not None)
+                                 can_skip=gauntlet.running and game is not None,
+                                 can_play=self.ready and not gauntlet.running)
         self.master_dialog = dialog
         gauntlet.hold()
         if game is not None:
             game.paused = True
         dialog.finished.connect(lambda _r: self._dialog_closed(game))
+        dialog.play_chosen.connect(lambda: self.show_page("arcade"))
         dialog.chosen.connect(lambda choice, path, key: self._master_chosen(dialog, game, choice,
                                                                             path, key))
         dialog.open()
 
     def _dialog_closed(self, game) -> None:
         gauntlet = self.page("gauntlet")
-        if game is not None and game is gauntlet.current_game:
+        if game is not None and game is self.current_game():
             game.paused = False
         gauntlet.release()
 

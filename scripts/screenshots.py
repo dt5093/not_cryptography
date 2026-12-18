@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from notcrypto.app import make_app  # noqa: E402
 from notcrypto.enigma import random_settings  # noqa: E402
 from notcrypto.games.piano import KEYMAP  # noqa: E402
+from notcrypto.ui import dialogs  # noqa: E402
 from notcrypto.ui.dialogs import DecryptDialog, MasterChoiceDialog, MasterKeyDialog, NoDialog, SkipQuizDialog  # noqa: E402
 from notcrypto.ui.games import GAME_WIDGETS  # noqa: E402
 from notcrypto.ui.window import MainWindow  # noqa: E402
@@ -62,6 +63,15 @@ def play_a_bit(game_id: str, game) -> None:
         game.refresh()
 
 
+def play_box(window) -> MasterKeyDialog:
+    """The key box as you'd see it once a key is set (without touching the real one)."""
+    real, dialogs.load_fingerprint = dialogs.load_fingerprint, lambda: {"salt": "", "hash": ""}
+    try:
+        return MasterKeyDialog(window, None, False, can_play=True)
+    finally:
+        dialogs.load_fingerprint = real
+
+
 def main(out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     app = make_app()
@@ -74,9 +84,13 @@ def main(out: Path) -> None:
             app.processEvents()
             widget.grab().save(str(out / f"{name}-{w}.png"))
 
-        for name in ("terms", "quiz", "home", "lock", "unlock"):
+        for name in ("terms", "quiz", "home", "lock", "unlock", "arcade"):
             window.show_page(name)
             shot(f"page-{name}")
+        arcade = window.page("arcade")
+        window.show_page("arcade")
+        arcade.play("colorbynumber")
+        shot("page-arcade-game")
         window.page("terms").read_again(1)
         window.show_page("terms")
         shot("page-failed-quiz")
@@ -126,6 +140,7 @@ def main(out: Path) -> None:
                                  ("skip-quiz", SkipQuizDialog(window, None)),
                                  ("decrypt", DecryptDialog(window, "holiday-photos.zip.annoyed")),
                                  ("master-set", MasterKeyDialog(window, None, False)),
+                                 ("master-play", play_box(window)),
                                  ("master-choice", MasterChoiceDialog(window, True))):
                 dialog.show()
                 shot(f"dialog-{name}", dialog)

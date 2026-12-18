@@ -55,7 +55,8 @@ The packaged app (`NC101.app` on Mac, the `.exe` on Windows) sets these up the f
 
 - Right-click any file → **Encrypt with NC101** (Mac: under **Quick Actions**) locks it instantly.
 - Double-clicking an `.annoyed` file asks whether to de-encrypt it now, then opens the games.
-- Ctrl+D anywhere in the window opens the secret master key box.
+- Ctrl+D anywhere in the window opens the secret master key box. With no file picked, the key also lets
+  you just play any one of the six minigames.
 
 To regenerate the icon: `pip install pillow && python scripts/make_icon.py`.
 
